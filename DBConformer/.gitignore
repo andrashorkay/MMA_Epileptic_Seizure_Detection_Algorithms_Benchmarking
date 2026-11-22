@@ -1,0 +1,8 @@
+# Données : gros fichiers, à télécharger localement, jamais sur GitHub
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+__pycache__/
+.DS_Store

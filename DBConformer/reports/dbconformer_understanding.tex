@@ -1,0 +1,181 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage{hyperref}
+
+\newtheorem*{remark}{Remark}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Understanding DBConformer\\[2pt]\large Study notes --- Layers 0 and 1}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\noindent
+Reference: Z.~Wang, H.~Wang, T.~Jia, X.~He, S.~Li, D.~Wu,
+\emph{DBConformer: Dual-Branch Convolutional Transformer for EEG Decoding},
+IEEE J.\ Biomed.\ Health Inform.\ 30(5):4134--4147, 2026.
+Code: \url{https://github.com/wzwvv/DBConformer}.
+
+\section*{Notation}
+\begin{tabular}{@{}ll@{}}
+$C = 18$ & number of (bipolar) channels \\
+$f_s = 256$ Hz & sampling frequency \\
+$T = 4\,\text{s} \times f_s = 1024$ & number of time samples in one window \\
+$X \in \R^{C\times T}$ & one EEG window (rows = channels, columns = time) \\
+$y \in \{0,1\}$ & label of the window (0 = normal, 1 = seizure) \\
+$D = 60$ & embedding dimension (size of every token vector) \\
+$P = T / 128 = 8$ & number of temporal tokens (one per 0.5 s)
+\end{tabular}
+
+%=====================================================================
+\section{Layer 0 --- What a neural network is}
+%=====================================================================
+
+\paragraph{A parametrised function.}
+A neural network is a function
+\[
+  f_\theta : \R^{C\times T} \longrightarrow \R^2, \qquad X \longmapsto z = (z_0, z_1),
+\]
+depending on a parameter vector $\theta$ (all the weights of the network).
+The two outputs (\emph{logits}) are turned into probabilities with the softmax:
+\[
+  \mathbb{P}_\theta(y = 1 \mid X) = \frac{e^{z_1}}{e^{z_0} + e^{z_1}}, \qquad
+  \mathbb{P}_\theta(y = 0 \mid X) = \frac{e^{z_0}}{e^{z_0} + e^{z_1}}.
+\]
+
+\paragraph{A composition of simple maps.}
+$f_\theta = g_L \circ \dots \circ g_2 \circ g_1$, where each $g_\ell$ is either
+\begin{itemize}[nosep]
+  \item an \emph{affine map} $x \mapsto Wx + b$, with $W, b$ part of $\theta$, or
+  \item a fixed \emph{nonlinearity} applied entrywise, e.g.\
+        $\mathrm{ReLU}(u) = \max(0,u)$,
+        $\mathrm{ELU}(u) = u$ if $u>0$, $e^u - 1$ otherwise,
+        $\mathrm{GELU}(u) = u\,\Phi(u)$ with $\Phi$ the standard normal c.d.f.
+\end{itemize}
+Without nonlinearities the composition would collapse into a single affine map,
+which is far too weak to recognise seizures.
+
+\paragraph{Architecture = structure of the linear maps.}
+Every block of DBConformer is one of these affine maps with a \emph{special
+structure} (convolution, attention), followed by nonlinearities and a few
+regularisation tricks. Designing an architecture means choosing which
+structured maps to compose.
+
+\paragraph{Training = optimisation.}
+Given labelled windows $(X_i, y_i)_{i=1}^N$, we minimise the cross-entropy loss
+\[
+  L(\theta) = -\frac{1}{N} \sum_{i=1}^{N} \log \mathbb{P}_\theta(y_i \mid X_i)
+\]
+by stochastic gradient descent:
+\begin{enumerate}[nosep]
+  \item draw a random mini-batch $B$ of windows (paper: $|B| = 256$ or $512$);
+  \item compute $\nabla_\theta L_B(\theta)$ on this batch only
+        (automatically, by the chain rule: \emph{backpropagation});
+  \item update $\theta \leftarrow \theta - \eta \cdot \text{step}$, with learning rate $\eta = 10^{-3}$;
+        the \emph{Adam} optimiser uses an adaptive step size per parameter;
+  \item repeat. One \emph{epoch} = one full pass over the training data (paper: 200 epochs).
+\end{enumerate}
+
+%=====================================================================
+\section{Layer 1 --- The big picture of DBConformer}
+%=====================================================================
+
+\paragraph{Idea.} Look at the same window in two complementary ways, \emph{in parallel},
+then combine them.
+
+\begin{itemize}[nosep]
+  \item \textbf{Temporal branch (T-Conformer):} \emph{what happens over time?}
+  \item \textbf{Spatial branch (S-Conformer):} \emph{how do the channels relate to each other?}
+\end{itemize}
+
+\paragraph{Tokens.} Each branch turns the window into a \emph{set of vectors} of the same size $D$:
+\begin{itemize}[nosep]
+  \item temporal tokens: $P = 8$ vectors in $\R^D$, one summary per half-second;
+  \item spatial tokens: $C = 18$ vectors in $\R^D$, one summary per channel.
+\end{itemize}
+
+\paragraph{Transformer.} A map that updates every token with a weighted average of all
+tokens, the weights being computed from the data. A token can thus ``pay attention''
+to the most relevant other tokens (another moment of the window, or another electrode).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum width=5.4cm, inner sep=4pt, font=\small},
+  arr/.style={-{Latex[length=2mm]}, thick},
+  node distance=6mm and 8mm
+]
+  \node[box, fill=gray!10] (x) {Input window $X \in \R^{18\times 1024}$};
+
+  % temporal branch
+  \node[box, fill=blue!8, below left=10mm and -18mm of x] (t1)
+    {Mix the 18 channels into 60 signals,\\ filter each one in time};
+  \node[box, fill=blue!8, below=of t1] (t2)
+    {Average over blocks of 0.5\,s\\ $\Rightarrow$ 8 tokens in $\R^{60}$};
+  \node[box, fill=blue!8, below=of t2] (t3)
+    {Temporal Transformer\\ (half-seconds attend to each other)};
+  \node[box, fill=blue!8, below=of t3] (t4)
+    {Mean of the 8 tokens $\Rightarrow t \in \R^{60}$};
+
+  % spatial branch
+  \node[box, fill=orange!10, below right=10mm and -18mm of x] (s1)
+    {Encode each channel separately\\ (same small CNN for all)};
+  \node[box, fill=orange!10, below=of s1] (s2)
+    {$\Rightarrow$ 18 tokens in $\R^{60}$\\ (one per channel)};
+  \node[box, fill=orange!10, below=of s2] (s3)
+    {Spatial Transformer\\ (channels attend to each other)};
+  \node[box, fill=orange!10, below=of s3] (s4)
+    {Weighted mean (channel attention)\\ $\Rightarrow s \in \R^{60}$};
+
+  \node[box, fill=green!10, below=14mm of $(t4)!0.5!(s4)$] (f)
+    {Concatenate $[t\,;\,s] \in \R^{120}$\\ classifier $120 \to 64 \to 32 \to 2$\\ $\Rightarrow \mathbb{P}(\text{seizure})$};
+
+  \draw[arr] (x) -- (t1);
+  \draw[arr] (x) -- (s1);
+  \draw[arr] (t1) -- (t2); \draw[arr] (t2) -- (t3); \draw[arr] (t3) -- (t4);
+  \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+  \draw[arr] (t4) -- (f);
+  \draw[arr] (s4) -- (f);
+
+  \node[above=1mm of t1, font=\small\bfseries, text=blue!60!black] {Temporal branch};
+  \node[above=1mm of s1, font=\small\bfseries, text=orange!70!black] {Spatial branch};
+\end{tikzpicture}
+\caption{Overview of DBConformer for one 4-second window.}
+\end{figure}
+
+\paragraph{Why two branches?} A seizure has two signatures:
+\begin{itemize}[nosep]
+  \item \emph{in time}: the signal becomes rhythmic and grows in amplitude over several
+        seconds $\Rightarrow$ seen by the temporal branch;
+  \item \emph{in space}: a seizure often starts in one region and spreads
+        $\Rightarrow$ seen by the spatial branch, which also learns an importance
+        weight for each channel.
+\end{itemize}
+Earlier CNN--Transformer models (``serial Conformers'', e.g.\ EEG Conformer) process
+space and time one after the other. DBConformer's contribution is to process them
+\emph{in parallel} and fuse the results --- hence ``Dual-Branch''.
+
+\begin{remark}
+The network only classifies individual 4\,s windows. To produce seizure \emph{events}
+for SzCORE, the window probabilities must be post-processed: slide the window along
+the recording, threshold the probabilities, and merge consecutive positive windows
+into events $(\text{onset}, \text{duration})$.
+\end{remark}
+
+\paragraph{Next (Layer 2).} Open each block: (1) convolution and temporal filtering;
+(2) the temporal branch block by block; (3) attention and the Transformer;
+(4) the spatial branch and channel attention; (5) classifier and regularisation
+(dropout, batch and layer normalisation).
+
+\end{document}
