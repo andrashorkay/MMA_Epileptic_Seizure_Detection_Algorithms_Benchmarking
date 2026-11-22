@@ -1,9 +1,5 @@
-"""Premier regard sur un EEG NICU : le bébé n°1 (eeg1.edf).
-
-Lancer depuis le dossier DBConformer/ :
-    python3 notebooks/01_regarder_eeg1.py
-
-Produit : reports/figures/eeg1_crise_vs_normal.png
+"""Visualisation des data pour le bébé n°1 (eeg1.edf).
+Rend : reports/figures/eeg1_crise_vs_normal.png
 """
 from pathlib import Path
 

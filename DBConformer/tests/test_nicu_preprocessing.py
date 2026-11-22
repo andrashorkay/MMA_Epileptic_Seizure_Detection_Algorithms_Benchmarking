@@ -1,7 +1,5 @@
-"""Tests du prétraitement NICU sur des signaux fabriqués (pas besoin des vrais fichiers),
-plus un test sur le bébé 1 s'il est présent.
-
-Lancer depuis DBConformer/ : python3 -m pytest tests -v
+"""Tests du prétraitement NICU sur des signaux fabriqués,
+et test sur le bébé 1.
 """
 import numpy as np
 import pytest

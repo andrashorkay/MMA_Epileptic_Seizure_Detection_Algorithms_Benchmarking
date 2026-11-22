@@ -6,3 +6,6 @@ data/processed/*
 
 __pycache__/
 .DS_Store
+
+# Dépôts externes (code officiel, pour les tests de comparaison)
+external/

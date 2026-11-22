@@ -1,8 +1,5 @@
 """Vérifie visuellement le prétraitement du bébé 1.
 
-Lancer depuis le dossier DBConformer/ :
-    python3 notebooks/02_verifier_pretraitement.py
-
 Produit : reports/figures/eeg1_fenetres.png
 """
 import sys
