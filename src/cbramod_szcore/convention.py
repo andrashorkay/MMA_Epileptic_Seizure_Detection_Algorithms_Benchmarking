@@ -1,0 +1,42 @@
+SZCORE_CHANNELS = [
+    "Fp1-Avg",
+    "F3-Avg",
+    "C3-Avg",
+    "P3-Avg",
+    "O1-Avg",
+    "F7-Avg",
+    "T3-Avg",
+    "T5-Avg",
+    "Fz-Avg",
+    "Cz-Avg",
+    "Pz-Avg",
+    "FP2-Avg",
+    "F4-Avg",
+    "C4-Avg",
+    "P4-Avg",
+    "O2-Avg",
+    "F8-Avg",
+    "T4-Avg",
+    "T6-Avg",
+]
+
+# Required by CBraMod. Different naming convention:
+# T3 = T7, T4 = T8, T5 = P7, T6 = P8.
+BIPOLAR_PAIRS = [
+    ("Fp1", "F7"),
+    ("F7", "T3"),
+    ("T3", "T5"),
+    ("T5", "O1"),
+    ("Fp2", "F8"),
+    ("F8", "T4"),
+    ("T4", "T6"),
+    ("T6", "O2"),
+    ("Fp1", "F3"),
+    ("F3", "C3"),
+    ("C3", "P3"),
+    ("P3", "O1"),
+    ("Fp2", "F4"),
+    ("F4", "C4"),
+    ("C4", "P4"),
+    ("P4", "O2"),
+]
