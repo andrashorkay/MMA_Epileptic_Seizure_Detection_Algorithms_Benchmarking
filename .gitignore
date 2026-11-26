@@ -5,3 +5,5 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+epilepsy2bids/
+data/
