@@ -1,6 +1,7 @@
-"""Vérifie visuellement le prétraitement du bébé 1.
-
-Produit : reports/figures/eeg1_fenetres.png
+"""Vérifie visuellement le preprocessing du bébé 1.
+Retourne : reports/figures/eeg1_fenetres.png
+Pour run depuis le dossier DBConformer/ :
+python3 notebooks/02_verifier_pretraitement.py
 """
 import sys
 from pathlib import Path

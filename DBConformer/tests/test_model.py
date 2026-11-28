@@ -5,7 +5,8 @@ Il demande une copie du dépôt officiel dans DBConformer/external/DBConformer_o
     git clone https://github.com/wzwvv/DBConformer external/DBConformer_officiel
 (sinon il est sauté).
 
-Lancer depuis DBConformer/ : python3 -m pytest tests -v
+Lancer depuis le dossier DBConformer/ :
+python3 -m pytest tests -v
 """
 import importlib.util
 import sys
@@ -22,7 +23,7 @@ OFFICIEL = Path(__file__).resolve().parents[1] / "external/DBConformer_officiel/
 
 
 def charger_modele_officiel():
-    """Importe leur fichier sans installer timm : on fournit juste trunc_normal_."""
+    # Importe leur fichier sans installer timm : on fournit juste trunc_normal_
     if "timm.models.layers" not in sys.modules:
         layers = types.ModuleType("timm.models.layers")
         layers.trunc_normal_ = torch.nn.init.trunc_normal_
@@ -36,7 +37,7 @@ def charger_modele_officiel():
 
 
 def copier_poids(source, cible):
-    """Copie les poids de `source` dans `cible`, dans l'ordre (les noms diffèrent)."""
+    # Copie les poids de `source` dans `cible`, dans l'ordre 
     s, c = source.state_dict(), cible.state_dict()
     assert len(s) == len(c), "pas le même nombre de tenseurs"
     nouveau = {}
@@ -56,7 +57,7 @@ def test_forme_de_sortie():
 
 
 def test_apprend_quelque_chose():
-    """Sur un petit lot fixe, quelques pas d'entraînement doivent faire baisser la perte."""
+    # Sur un petit lot fixe, quelques pas d'entraînement doivent faire baisser la perte
     torch.manual_seed(0)
     m = DBConformer()
     x, y = torch.randn(32, 18, 1024), torch.randint(0, 2, (32,))
@@ -73,8 +74,8 @@ def test_apprend_quelque_chose():
 
 @pytest.mark.skipif(not OFFICIEL.exists(), reason="dépôt officiel absent")
 @pytest.mark.parametrize("n_echantillons, patch, data_name", [
-    (1024, 128, "MI1-7"),       # NICU : leur code ne coupe rien si data_name == 'MI1-7'
-    (1001, 125, "BNCI2014001"),  # MI : leur code coupe 1 point -> 1000
+    (1024, 128, "MI1-7"),       
+    (1001, 125, "BNCI2014001"),  
 ])
 def test_identique_au_code_officiel(n_echantillons, patch, data_name):
     Officiel = charger_modele_officiel()

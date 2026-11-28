@@ -9,3 +9,7 @@ __pycache__/
 
 # Dépôts externes (code officiel, pour les tests de comparaison)
 external/
+
+# Journaux des jobs du cluster
+logs/*
+!logs/.gitkeep

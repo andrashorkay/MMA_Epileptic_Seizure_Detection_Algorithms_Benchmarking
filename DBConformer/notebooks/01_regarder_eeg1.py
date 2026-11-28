@@ -1,5 +1,7 @@
 """Visualisation des data pour le bébé n°1 (eeg1.edf).
 Rend : reports/figures/eeg1_crise_vs_normal.png
+Pour run depuis le dossier DBConformer/ :
+python3 notebooks/01_regarder_eeg1.py
 """
 from pathlib import Path
 
@@ -14,7 +16,7 @@ SORTIE = RACINE / "reports/figures/eeg1_crise_vs_normal.png"
 
 FS = 256  # échantillons par seconde
 
-# --- 1. Lire le signal ---------------------------------------------------
+#  Lire le signal
 # raw contient une matrice 21 x 1 790 208 (21 voies, 6993 s x 256 Hz).
 raw = mne.io.read_raw_edf(NICU / "eeg1.edf", preload=True, verbose="error")
 raw.filter(0.5, 50, verbose="error")  # enlève la dérive lente et le bruit rapide
@@ -28,17 +30,17 @@ def voie(a, b):
 PAIRES = [("Fp2", "F4"), ("F4", "C4"), ("C4", "P4"), ("P4", "O2"),
           ("Fp1", "F3"), ("F3", "C3"), ("C3", "P3"), ("P3", "O1")]
 
-# --- 2. Lire les annotations (1 ligne = 1 seconde, 1 = crise) -----------
+# Lire les annotations (1 ligne = 1 seconde, 1 = crise) 
 experts = [pd.read_csv(NICU / f)["1"].dropna().values
            for f in ("annotations_2017_A_fixed.csv",
                      "annotations_2017_B.csv",
                      "annotations_2017_C.csv")]
-vote = sum(experts) >= 2  # vote majoritaire : au moins 2 experts sur 3
+vote = sum(experts) >= 2  # le vote est le vote majoritaire (au moins 2 experts sur 3)
 
-# --- 3. Figure -----------------------------------------------------------
+#  Figure
 CRISE = 370   # seconde de début : au milieu d'une crise (316 s -> 448 s)
 NORMAL = 2700  # seconde de début : loin de toute crise
-# Attention : le signal est PLAT (électrodes débranchées ?) aux minutes 23-25
+# le signal est PLAT  aux minutes 23-25
 # et 30-40 (≈ 1380-1560 s et 1800-2460 s) : ne pas choisir de fenêtre là.
 DUREE = 10
 

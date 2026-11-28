@@ -1,8 +1,5 @@
-"""Modèle DBConformer (Wang et al., IEEE JBHI 2026), réimplémenté.
-
-Fidèle au code officiel `models/DBConformer.py` (github.com/wzwvv/DBConformer, commit 02cf632),
-dans la configuration utilisée par les auteurs (deux branches, attention sur les voies,
-encodage de position, pas de « gate »). Le test `tests/test_model.py` vérifie qu'on obtient
+"""Modèle DBConformer, réimplémenté selon le code officiel `models/DBConformer.py` (github.com/wzwvv/DBConformer, commit 02cf632),
+Le test `tests/test_model.py` vérifie qu'on obtient
 exactement les mêmes sorties que leur code, à poids égaux.
 
 Différences volontaires avec le code officiel :
@@ -13,7 +10,7 @@ Différences volontaires avec le code officiel :
   3. Sortie : seulement les logits (B, 2). Les poids d'attention sur les voies sont gardés
      dans `self.dernieres_attentions_voies` pour des figures éventuelles.
 
-Point à signaler dans le rapport : la Table S6 du supplément annonce 2 têtes d'attention,
+Question: la Table S6 du supplément annonce 2 têtes d'attention,
 mais leur code en utilise 10 (valeur par défaut jamais modifiée). On suit le code.
 
 Vue d'ensemble, pour une fenêtre X de taille C x T (18 x 1024) :
@@ -25,20 +22,22 @@ Vue d'ensemble, pour une fenêtre X de taille C x T (18 x 1024) :
                             -> Transformer (les 18 voies s'observent entre elles)
                             -> moyenne pondérée (poids appris par voie)    -> x_s (taille D)
     classifieur        :  [x_t, x_s] (taille 2D) -> 3 couches linéaires -> 2 logits
+
+Pour run depuis le dossier DBConformer/ :
+python3 -m src.model
 """
 import torch
 from torch import nn
 import torch.nn.functional as F
 
 
-# ---------------------------------------------------------------------------
-# Branche temporelle : découpe en patchs
-# ---------------------------------------------------------------------------
+# Branche temporelle : découpage des patchs
+
 class EmbeddingTemporel(nn.Module):
     """(B, C, T) -> (B, P, D) : P patchs de temps, chacun décrit par D nombres.
-
-    1. mélange des C voies en D « voies virtuelles » (convolution 1x1 = matrice D x C)
-    2. filtre temporel de 63 points sur chaque voie virtuelle (convolution « depthwise »)
+    Trois étapes:
+    1. mélange des C voies en D voies (convolution 1x1 = matrice D x C)
+    2. filtre temporel de 63 points sur chaque voie virtuelle 
     3. GELU (non-linéarité), puis moyenne sur des blocs de `patch_size` points -> P patchs
     """
 
@@ -53,7 +52,7 @@ class EmbeddingTemporel(nn.Module):
         self.moyenne_patch = nn.AvgPool1d(patch_size, patch_size)
         self.dropout = nn.Dropout(0.5)
 
-        # Initialisation comme dans le code officiel (uniquement pour ce bloc).
+        # Initialisation comme dans le code officiel
         for m in self.modules():
             if isinstance(m, nn.Conv1d):
                 nn.init.trunc_normal_(m.weight, std=0.01)
@@ -70,14 +69,14 @@ class EmbeddingTemporel(nn.Module):
         return out.permute(0, 2, 1)  # (B, P, D)
 
 
-# ---------------------------------------------------------------------------
+
 # Branche spatiale : un vecteur par voie
-# ---------------------------------------------------------------------------
+
 class EmbeddingSpatial(nn.Module):
     """(B, C, T) -> (B, C, D) : chaque voie, prise seule, est résumée par D nombres.
 
     Le même petit réseau est appliqué à chacune des C voies : 16 filtres de 25 points
-    (pas de 5), ELU, moyenne sur tout le temps, puis une couche linéaire 16 -> D.
+    (pas de 5), ELU, moyenne sur tout le temps, puis couche linéaire 16 -> D.
     """
 
     def __init__(self, emb, spa_dim=16):
@@ -92,19 +91,18 @@ class EmbeddingSpatial(nn.Module):
 
     def forward(self, x):
         B, C, T = x.shape
-        out = self.encodeur(x.reshape(B * C, 1, T))  # chaque voie devient un « exemple »
+        out = self.encodeur(x.reshape(B * C, 1, T))  
         return out.view(B, C, -1)
 
 
-# ---------------------------------------------------------------------------
+
 # Transformer
-# ---------------------------------------------------------------------------
+
 class AttentionMultiTetes(nn.Module):
-    """Auto-attention : chaque jeton (patch ou voie) devient une moyenne pondérée des
+    """Self-attention : chaque tocken devient une moyenne pondérée des
     autres, avec des poids softmax(Q K^T / sqrt(D)).
 
-    Comme dans le code officiel, on divise par sqrt(D) (taille totale) et non par
-    sqrt(D / têtes) comme dans le Transformer standard.
+    Comme dans le code officiel, on divise par sqrt(D) (taille totale)
     """
 
     def __init__(self, emb, n_tetes, dropout):
@@ -130,7 +128,7 @@ class AttentionMultiTetes(nn.Module):
 
 
 class BlocTransformer(nn.Module):
-    """x + Attention(LayerNorm(x)), puis x + MLP(LayerNorm(x))."""
+    # x + Attention(LayerNorm(x)), puis x + MLP(LayerNorm(x))
 
     def __init__(self, emb, n_tetes=10, dropout=0.5, expansion=4):
         super().__init__()
@@ -150,11 +148,11 @@ class BlocTransformer(nn.Module):
         return x
 
 
-# ---------------------------------------------------------------------------
+
 # Modèle complet
-# ---------------------------------------------------------------------------
+
 class DBConformer(nn.Module):
-    """Valeurs par défaut = configuration NICU (Table S6 + code officiel)."""
+    # Valeurs par défaut = configuration NICU (Table S6 + code officiel)
 
     def __init__(self, n_voies=18, n_echantillons=1024, n_classes=2, patch_size=128,
                  emb=60, profondeur_temporelle=2, profondeur_spatiale=2, n_tetes=10,
@@ -164,8 +162,8 @@ class DBConformer(nn.Module):
 
         self.embedding_temporel = EmbeddingTemporel(n_voies, emb, patch_size, n_patchs)
         self.embedding_spatial = EmbeddingSpatial(emb, spa_dim)
-        # Encodages de position : un vecteur appris par patch / par voie, ajouté à l'entrée,
-        # pour que le Transformer sache « où » se trouve chaque jeton.
+        # Encodages de position : un vecteur appris par patch / voie, ajouté à l'entrée,
+        # pour que le Transformer sache  "où" se trouve chaque jeton.
         self.position_temporelle = nn.Parameter(torch.randn(1, n_patchs, emb))
         self.position_spatiale = nn.Parameter(torch.randn(1, n_voies, emb))
 
@@ -179,7 +177,7 @@ class DBConformer(nn.Module):
             nn.Linear(64, 32), nn.ELU(), nn.Dropout(0.3),
             nn.Linear(32, n_classes),
         )
-        # Attention sur les voies : un score par voie -> softmax -> poids qui somment à 1.
+        # Self Attention sur les voies : un score par voie -> softmax
         self.score_voie = nn.Sequential(nn.Linear(emb, emb), nn.Tanh(), nn.Linear(emb, 1))
         self.dernieres_attentions_voies = None
 

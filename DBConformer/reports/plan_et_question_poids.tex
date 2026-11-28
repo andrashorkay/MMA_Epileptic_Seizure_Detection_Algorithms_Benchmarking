@@ -1,0 +1,43 @@
+% Deux morceaux Overleaf : (1) le plan, (2) la question sur les poids finaux pour J. Dan.
+
+% ---------------------------------------------------------------------------
+\subsection{Plan}
+
+Our goal is to integrate DBConformer \cite{wang2026dbconformer} into the SzCORE benchmark.
+We proceed in four steps.
+
+\begin{enumerate}
+  \item \textbf{Reimplementation.} We reimplement the original model. An automated test checks
+        that, with identical (random) weights, our model and the official code produce the same
+        outputs.
+  \item \textbf{Reproduction on NICU.} We evaluate our implementation on the NICU dataset
+        \cite{stevenson2019} with the protocol of the paper: Leave-One-Subject-Out (LOSO).
+        For each neonate, a new model is trained on all the other neonates and tested on the
+        held-out one; this is repeated for every neonate and for 5 random seeds. Scores are
+        averaged over neonates, then over seeds. LOSO is an \emph{evaluation} protocol: it
+        estimates how well the method generalises to an unseen patient, and the trained models
+        themselves are not the output. Training runs on the RCP GPU cluster. The reimplementation
+        is considered validated if our AUC, F1 and BCA are close to the reported ones
+        (72.08, 79.23, 65.21).
+  \item \textbf{SzCORE data loader.} We adapt the data loader to the SzCORE input format.
+  \item \textbf{Evaluation on SzCORE.} We evaluate DBConformer on SzCORE datasets
+        (protocol to be decided, see below).
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\subsection*{Question: final weights for the SzCORE evaluation}
+
+The LOSO protocol on NICU produces scores, not a single final model. For the SzCORE evaluation,
+which option is expected?
+
+\begin{enumerate}[label=(\alph*)]
+  \item Train one model on all NICU neonates and evaluate these fixed weights on the SzCORE
+        datasets. This measures transfer from neonatal EEG to other populations; since most
+        SzCORE datasets contain children and adults, poor scores may reflect the change of
+        population rather than the model itself.
+  \item Retrain DBConformer on the SzCORE datasets, with an evaluation protocol of the
+        benchmark (e.g.\ leave-one-subject-out on their patients).
+\end{enumerate}
+
+\noindent In case (b), which training/evaluation protocol does SzCORE use for the other
+algorithms, so that our results are comparable?

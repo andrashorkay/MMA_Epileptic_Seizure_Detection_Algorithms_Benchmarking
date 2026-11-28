@@ -30,9 +30,16 @@ DBConformer/
 | `python3 -m src.nicu_preprocessing 1` | prétraite le bébé 1 et affiche les tailles de X et y |
 | `python3 notebooks/01_regarder_eeg1.py` | figure : signal brut, crise vs pas crise |
 | `python3 notebooks/02_verifier_pretraitement.py` | figure : 3 fenêtres prétraitées |
+| `python3 -m src.model` | affiche le nombre de paramètres du modèle |
+| `python3 -m src.preparer_donnees` | prétraite tous les bébés présents → `data/processed/nicu/bebe_N.npz` |
+| `python3 -m src.entrainement_loso --epoques 2 --graines 1 --nom essai_local` | essai LOSO rapide |
+| `python3 -m src.entrainement_loso --nom complet` | protocole complet (39/40 plis × 5 graines × 200 époques) → `results/loso_complet.csv` |
 | `python3 -m pytest tests -v` | lance les tests |
+| `python3 -m src.resumer_resultats "results/loso_reference_b*.csv"` | regroupe plusieurs CSV de résultats et affiche le score final |
 
-Dépendances : `numpy`, `pandas`, `scipy`, `matplotlib`, `mne`, `pytest`.
+Pour le cluster SCITAS : voir `scitas/README.md`.
+
+Dépendances : `numpy`, `pandas`, `scipy`, `matplotlib`, `mne`, `torch`, `scikit-learn`, `pytest`.
 
 ## Documents utiles
 

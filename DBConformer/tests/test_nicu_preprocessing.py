@@ -1,12 +1,15 @@
-"""Tests du prétraitement NICU sur des signaux fabriqués,
-et test sur le bébé 1.
+"""Tests du preprocessing pour le  NICU dataset sur des signaux fabriqués,
+et sur le bébé 1.
+
+Pour run depuis le dossier DBConformer/ :
+python3 -m pytest tests/test_nicu_preprocessing.py -v
 """
 import numpy as np
 import pytest
 
 from src.nicu_preprocessing import (
     FS, LONGUEUR, NICU_DIR, PAIRES_BIPOLAIRES,
-    decouper, etiqueter, filtrer, montage_bipolaire, pretraiter_bebe,
+    decouper, etiqueter, filtrer, montage_bipolaire, nom_electrode, pretraiter_bebe,
 )
 
 NOMS = ["Fp1", "Fp2", "F3", "F4", "C3", "C4", "P3", "P4", "O1", "O2",
@@ -22,7 +25,7 @@ def test_montage_est_une_difference():
 
 
 def test_montage_ignore_la_reference():
-    """Ajouter le même signal à toutes les électrodes ne change pas les voies bipolaires."""
+    #Ajouter le même signal à toutes les électrodes ne change pas les voies bipolaires
     rng = np.random.default_rng(1)
     U = rng.normal(size=(19, 100))
     ref = rng.normal(size=100)
@@ -59,3 +62,9 @@ def test_bebe_1():
     assert r["y"][93] == 1    # 372-376 s : en pleine crise
     assert r["y"][675] == 0   # 2700-2704 s : pas de crise
     assert r["plates"][500]   # 2000-2004 s : signal plat
+
+
+def test_nom_electrode_accepte_ref_et_Ref():
+    # Le bébé 1 écrit "EEG Fp1-REF", le bébé 4 écrit "EEG Fp1-Ref"
+    assert nom_electrode("EEG Fp1-REF") == "Fp1"
+    assert nom_electrode("EEG Fp1-Ref") == "Fp1"
