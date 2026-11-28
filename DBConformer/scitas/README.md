@@ -96,4 +96,4 @@ scp "<gaspar>@kuma.hpc.epfl.ch:/work/cs-433/<gaspar>/MMA_Epileptic_Seizure_Detec
 
 - La ligne `#SBATCH --gres=gpu:1` : la doc SCITAS ne donne pas d'exemple GPU pour Kuma.
 - `module load gcc python` : noms tirés de la doc ; vérifier avec `module avail` si besoin.
-- La QOS `debug` (1 h max) pour les jobs courts.
+- Compte et QOS : `--account=cs-433` et `--qos=academic` (vérifiés avec `sacctmgr show assoc user=$USER`).

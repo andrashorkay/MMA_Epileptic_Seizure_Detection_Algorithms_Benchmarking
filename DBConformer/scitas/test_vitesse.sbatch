@@ -3,8 +3,9 @@
 # et mesurer le temps d'une époque (regarder la colonne « minutes » du CSV).
 # Envoyer depuis DBConformer/ :   sbatch scitas/test_vitesse.sbatch
 #SBATCH --job-name=dbc_vitesse
+#SBATCH --account=cs-433
+#SBATCH --qos=academic
 #SBATCH --partition=l40s
-#SBATCH --qos=debug
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --time=01:00:00

@@ -11,6 +11,8 @@
 #
 # --time : à ajuster après le test de vitesse (200 époques x temps d'une époque, plus une marge).
 #SBATCH --job-name=dbc_loso
+#SBATCH --account=cs-433
+#SBATCH --qos=academic
 #SBATCH --partition=l40s
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
