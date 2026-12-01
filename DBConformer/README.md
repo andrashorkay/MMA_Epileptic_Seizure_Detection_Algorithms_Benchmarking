@@ -36,6 +36,8 @@ DBConformer/
 | `python3 -m src.entrainement_loso --nom complet` | protocole complet (39/40 plis × 5 graines × 200 époques) → `results/loso_complet.csv` |
 | `python3 -m pytest tests -v` | lance les tests |
 | `python3 -m src.resumer_resultats "results/loso_reference_b*.csv"` | regroupe plusieurs CSV de résultats et affiche le score final |
+| `python3 -m src.entrainement_final --epoques 1 --sortie models/essai.pt` | essai local de l'entraînement final (un modèle sur tous les bébés, poids sauvegardés) |
+| `python3 -m src.entrainement_final` | entraînement final complet → `models/dbconformer_nicu_final.pt` (poids pour SzCORE) |
 
 Pour le cluster SCITAS : voir `scitas/README.md`.
 

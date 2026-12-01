@@ -96,6 +96,17 @@ def predire(modele, X, appareil, taille_lot=1024):
 
 def entrainer_un_pli(X_train, y_train, X_test, y_test, args, appareil):
     """Entraîne un modèle neuf sur (X_train, y_train) et le note sur (X_test, y_test)."""
+    modele = entrainer(X_train, y_train, args, appareil)
+    # Évaluation avec le modèle de la dernière époque (pas d'early stopping)
+    proba = predire(modele, X_test, appareil)
+    return metriques(y_test.numpy(), proba)
+
+
+def entrainer(X_train, y_train, args, appareil):
+    """Entraîne un modèle neuf sur (X_train, y_train) et le renvoie.
+
+    Utilisé par le LOSO (un modèle par pli) et par l'entraînement final (src/entrainement_final.py).
+    """
     modele = DBConformer(n_voies=X_train.shape[1], n_echantillons=X_train.shape[2]).to(appareil)
     optimiseur = torch.optim.Adam(modele.parameters(), lr=args.lr)
     poids_classes = torch.tensor([1.0, args.poids_crise], device=appareil)
@@ -120,10 +131,7 @@ def entrainer_un_pli(X_train, y_train, X_test, y_test, args, appareil):
         if epoque == 1 or epoque % args.afficher_tous == 0 or epoque == args.epoques:
             print(f"    époque {epoque:3d}/{args.epoques}  perte {perte_totale / n_lots:.4f}",
                   flush=True)
-
-    # Évaluation avec le modèle de la dernière époque (pas d'early stopping)
-    proba = predire(modele, X_test, appareil)
-    return metriques(y_test.numpy(), proba)
+    return modele
 
 
 # ---------------------------------------------------------------------------

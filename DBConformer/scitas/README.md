@@ -77,6 +77,23 @@ python3 -m src.resumer_resultats "results/loso_reference_b*.csv"
 
 (après `source ~/venvs/dbconformer/bin/activate`).
 
+## 7. L'entraînement final (poids pour SzCORE)
+
+```bash
+sbatch scitas/final.sbatch
+```
+
+Un seul job (~25 min) : un modèle entraîné sur les 40 bébés, mêmes réglages que le LOSO,
+graine 1. Les poids sont écrits dans `models/dbconformer_nicu_final.pt` (~1 Mo).
+À la fin du log (`logs/dbc_final_<numéro>.out`), les « scores sur l'entraînement » servent
+seulement de contrôle (le modèle a bien appris) ; ce n'est pas une mesure de performance.
+
+Depuis ton Mac, pour rapatrier les poids (depuis `DBConformer/`) :
+
+```bash
+scp "<gaspar>@kuma.hpc.epfl.ch:<chemin de DBConformer>/models/dbconformer_nicu_final.pt" models/
+```
+
 ## Commandes utiles
 
 | Commande | Ce qu'elle fait |
