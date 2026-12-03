@@ -1,7 +1,10 @@
 #!/bin/bash
-# Job 4 : entraînement final sur les 40 bébés NICU, on garde les poids (pour SzCORE).
-# Écrit models/dbconformer_nicu_final.pt (~25 min sur L40S).
-# Envoyer depuis DBConformer/ :   sbatch scitas/final.sbatch
+# Here, we do, (after we verified the performance of the model!)  the final training on the 40 NICU babies (without any test babies),
+# in order to get the weights before going toward SzCore. (around 25 min)
+# The weights are kept on the cluster in: models/dbconformer_nicu_final.pt 
+# Run from DBConformer/ :   sbatch scitas/final.sbatch
+
+# Slurm settings: these #SBATCH lines are NOT comments, sbatch reads them.
 #SBATCH --job-name=dbc_final
 #SBATCH --account=cs-433
 #SBATCH --qos=academic

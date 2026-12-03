@@ -1,15 +1,17 @@
 #!/bin/bash
-# Job 3 : le LOSO complet, réparti en 40 petits jobs (un par bébé test), qui tournent en parallèle.
-# Chaque job écrit son propre fichier results/loso_<NOM>_b<bébé>.csv.
-#
-# Envoyer depuis DBConformer/ (graine 1 d'abord) :
+# This runs the complete LOSO performance evaluation (i.e the LOSO with each of the 40 babies considered one time as the test baby) (should take around 25 min)
+# For each test baby, we render a result file: results/loso_<NOM>_b<bébé>.csv.
+
+# Run it from DBConformer/ :
+# For the first seed:
 #     sbatch --array=0-39 scitas/loso.sbatch
-# Autre graine :
+# For any other seed (I did 5 in total as in the paper) :
 #     GRAINE=2 sbatch --array=0-39 scitas/loso.sbatch
-# Score final, une fois les jobs finis :
+# To get the final score, once all the jobs are done, print the summary :
 #     python3 -m src.resumer_resultats "results/loso_reference_b*.csv"
-#
-# --time : test de vitesse sur L40S = 7 s par époque -> 200 époques ≈ 25 min ; 1 h laisse une marge.
+
+
+# Slurm settings: these #SBATCH lines are NOT comments, sbatch reads them.
 #SBATCH --job-name=dbc_loso
 #SBATCH --account=cs-433
 #SBATCH --qos=academic

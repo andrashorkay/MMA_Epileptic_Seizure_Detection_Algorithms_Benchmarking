@@ -1,7 +1,9 @@
 #!/bin/bash
-# Job 2 : un seul pli (bébé test 1), 3 époques, pour vérifier que le GPU marche
-# et mesurer le temps d'une époque (regarder la colonne « minutes » du CSV).
-# Envoyer depuis DBConformer/ :   sbatch scitas/test_vitesse.sbatch
+# Here, we just run a test to look at how long the performance eval and training might take
+# we use only 3 epochs and 1 test baby 
+# run from: DBConformer/ :   sbatch scitas/test_vitesse.sbatch
+
+# Slurm settings: these #SBATCH lines are NOT comments, sbatch reads them.
 #SBATCH --job-name=dbc_vitesse
 #SBATCH --account=cs-433
 #SBATCH --qos=academic

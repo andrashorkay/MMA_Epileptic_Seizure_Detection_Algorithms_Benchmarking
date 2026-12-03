@@ -1,8 +1,7 @@
 #!/bin/bash
-# Télécharge depuis Zenodo (record 4940267) les annotations et les EEG des 40 bébés
-# du consensus, directement dans DBConformer/data/raw/nicu/ sur le cluster.
-# Les fichiers déjà présents sont sautés : on peut relancer sans risque.
-# Lancer depuis DBConformer/ :   bash scitas/telecharger_nicu.sh
+# Here, we download the NICU dataset from Zenodo (the EEG of the 40 babies and the experts annotations)
+# The download is on the cluster, in: DBConformer/data/raw/nicu/ 
+# As usual, run from DBConformer/ :   bash scitas/telecharger_nicu.sh
 set -e
 URL="https://zenodo.org/records/4940267/files"
 DOSSIER="data/raw/nicu"

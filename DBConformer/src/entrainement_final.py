@@ -1,15 +1,7 @@
-"""Entraînement final : UN modèle sur TOUS les bébés NICU préparés, et on GARDE ses poids.
-
-Contrairement au LOSO (qui sert à évaluer la méthode, et jette ses modèles), ici on
-n'a pas de bébé test : on entraîne avec les mêmes réglages que le LOSO (Adam, lr 1e-3,
-batch 512, 200 époques, modèle de la dernière époque) et on sauvegarde le modèle.
-Ces poids serviront pour l'évaluation sur SzCORE.
-
-Lancer depuis le dossier DBConformer/ :
-    # essai rapide en local
-    python3 -m src.entrainement_final --epoques 1 --sortie models/essai.pt
-    # le vrai (sur le cluster) : sbatch scitas/final.sbatch
-"""
+# Once we have tested the model, we build one model on all the NICU babies for which we'll keep the weights
+# This should run on the Kuma cluster, from: DBConformer/ :  sbatch scitas/final.sbatch
+# To do a rapid local test: python3 -m src.entrainement_final --epoques 1 --sortie models/essai.pt
+   
 import argparse
 import time
 from pathlib import Path
@@ -41,8 +33,6 @@ def entrainer_final(args):
     modele = entrainer(X, y, args, appareil)
     minutes = (time.time() - debut) / 60
 
-    # Scores sur les données d'entraînement elles-mêmes : seulement un contrôle que
-    # l'apprentissage a marché (ce n'est PAS une mesure de performance, voir le LOSO).
     scores = metriques(y.numpy(), predire(modele, X, appareil))
     print("Scores sur l'entraînement (contrôle) : "
           + ", ".join(f"{k} {v:.2f}" for k, v in scores.items()))
@@ -50,12 +40,12 @@ def entrainer_final(args):
     sortie = Path(args.sortie)
     sortie.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
-        # les poids, ramenés sur CPU pour pouvoir les relire sur n'importe quelle machine
+        
         "poids": {k: v.cpu() for k, v in modele.state_dict().items()},
-        # de quoi reconstruire le modèle
+        
         "n_voies": X.shape[1],
         "n_echantillons": X.shape[2],
-        # la trace de comment il a été entraîné
+        
         "infos": {"bebes": bebes, "n_fenetres": len(y), "graine": args.graine,
                   "epoques": args.epoques, "batch": args.batch, "lr": args.lr,
                   "poids_crise": args.poids_crise, "sans_plates": args.sans_plates,

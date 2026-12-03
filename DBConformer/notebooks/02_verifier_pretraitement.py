@@ -1,8 +1,7 @@
-"""Vérifie visuellement le preprocessing du bébé 1.
-Retourne : reports/figures/eeg1_fenetres.png
-Pour run depuis le dossier DBConformer/ :
-python3 notebooks/02_verifier_pretraitement.py
-"""
+# Visualization of what has been done during the preprocessing of baby 1
+# return the figure: reports/figures/eeg1_fenetres.png
+# to run from DBConformer/ : python3 notebooks/02_verifier_pretraitement.py
+
 import sys
 from pathlib import Path
 
@@ -16,7 +15,7 @@ from src.nicu_preprocessing import PAIRES_BIPOLAIRES, pretraiter_bebe  # noqa: E
 r = pretraiter_bebe(1)
 X, y, plates = r["X"], r["y"], r["plates"]
 
-# Fenêtre i = secondes [4i, 4i+4[. On en montre 3 :
+# window i = seconds [4i, 4i+4[ (we show three) :
 exemples = [
     (675, "pas de crise (2700-2704 s)"),
     (93, "crise (372-376 s)"),

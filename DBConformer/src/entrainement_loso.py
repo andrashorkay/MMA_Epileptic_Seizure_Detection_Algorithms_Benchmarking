@@ -7,7 +7,7 @@ Lancer depuis le dossier DBConformer/ :
     # essai rapide en local
     python3 -m src.entrainement_loso --epoques 2 --graines 1 --nom essai_local
     # protocole complet (sur le RCP)
-    python3 -m src.entrainement_loso --nom complet      (le nom donne le nom à la table qui va être rendue)
+    python3 -m src.entrainement_loso --nom complet     
 """
 import argparse
 import random

@@ -1,0 +1,22 @@
+{
+  "sample_results": {
+    "sensitivity": 0.8108108108108109,
+    "sensitivity_std": 0.0,
+    "precision": 1.0,
+    "precision_std": 0.0,
+    "f1": 0.8955223880597015,
+    "f1_std": 0.0,
+    "fpRate": 0.0,
+    "fpRate_std": 0.0
+  },
+  "event_results": {
+    "sensitivity": 1.0,
+    "sensitivity_std": 0.0,
+    "precision": 1.0,
+    "precision_std": 0.0,
+    "f1": 1.0,
+    "f1_std": 0.0,
+    "fpRate": 0.0,
+    "fpRate_std": 0.0
+  }
+}

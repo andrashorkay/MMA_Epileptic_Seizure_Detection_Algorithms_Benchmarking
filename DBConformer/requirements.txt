@@ -6,3 +6,5 @@ torch
 scikit-learn
 matplotlib
 pytest
+szcore-evaluation
+pyedflib

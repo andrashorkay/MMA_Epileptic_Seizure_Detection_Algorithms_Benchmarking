@@ -1,6 +1,8 @@
 #!/bin/bash
-# Job 1 : prétraite les 40 bébés -> data/processed/nicu/bebe_N.npz
-# Envoyer depuis DBConformer/ :   sbatch scitas/preparer.sbatch
+# We pretreat the 40 babies to get a data format that the model accept as an input: data/processed/nicu/bebe_N.npz
+# Once again, run it from DBConformer/ :   sbatch scitas/preparer.sbatch
+
+# Slurm settings: these #SBATCH lines are NOT comments, sbatch reads them.
 #SBATCH --job-name=dbc_preparer
 #SBATCH --account=cs-433
 #SBATCH --qos=academic
