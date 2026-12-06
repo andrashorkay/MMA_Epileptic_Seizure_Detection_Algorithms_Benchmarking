@@ -1,0 +1,5 @@
+# Only send to Docker what the image needs (code + weights), never the data (400+ MB)
+*
+!src/
+!models/dbconformer_nicu_final.pt
+**/__pycache__
