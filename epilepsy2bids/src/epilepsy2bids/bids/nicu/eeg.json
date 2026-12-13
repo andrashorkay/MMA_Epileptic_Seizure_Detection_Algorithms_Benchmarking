@@ -1,0 +1,15 @@
+{
+    "EEGReference": "Common Average",
+    "SamplingFrequency": $fs,
+    "PowerLineFrequency": 50,
+    "SoftwareFilters": "n/a",
+    "HardwareFilters": "n/a",
+    "EEGChannelCount": $channels,
+    "EEGPlacementScheme": "10-20",
+    "RecordingType": "continuous",
+    "RecordingDuration": $duration,
+    "TaskName": "$task",
+    "TaskDescription": "Neonatal EEG monitoring for seizure detection in an intensive care unit.",
+    "InstitutionName": "Helsinki University Hospital",
+    "AnnotationExpert": "$expert"
+}

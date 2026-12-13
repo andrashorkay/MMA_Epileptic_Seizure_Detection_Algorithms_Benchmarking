@@ -1,0 +1,44 @@
+{
+    "age": {
+        "Description": "Chronological age at recording. Not available for this dataset.",
+        "Units": "years"
+    },
+    "sex": {
+        "Description": "Sex as reported in the original clinical information.",
+        "Levels": {
+            "m": "Male",
+            "f": "Female"
+        }
+    },
+    "birth_weight_g": {
+        "Description": "Birth weight in grams, reported as a category or range rather than an exact measurement.",
+        "Format": "string"
+    },
+    "gestational_age_weeks": {
+        "Description": "Gestational age at birth in weeks, reported as a range.",
+        "Format": "string"
+    },
+    "postmenstrual_age_weeks": {
+        "Description": "Postmenstrual age at EEG recording in weeks, reported as a range.",
+        "Format": "string"
+    },
+    "imaging_postnatal_age_days": {
+        "Description": "Postnatal age at neuroimaging in days, reported as a category or range.",
+        "Format": "string"
+    },
+    "diagnosis": {
+        "Description": "Clinical diagnosis reported in the original dataset."
+    },
+    "neuroimaging_findings": {
+        "Description": "Neuroimaging findings reported in the original dataset."
+    },
+    "seizure_reviewers": {
+        "Description": "Number of expert reviewers annotating seizure activity in the original dataset."
+    },
+    "primary_localisation": {
+        "Description": "Primary seizure localisation reported in the original clinical information."
+    },
+    "other": {
+        "Description": "Additional clinical notes from the original dataset."
+    }
+}
