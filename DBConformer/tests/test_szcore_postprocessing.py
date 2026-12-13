@@ -55,3 +55,9 @@ def test_tsv_sans_crise(tmp_path):
     t = pd.read_csv(f, sep="\t")
     assert len(t) == 1
     assert (t.loc[0, "onset"], t.loc[0, "duration"], t.loc[0, "eventType"]) == (0, 2102, "bckg")
+
+
+def test_enregistrement_tres_court():
+    for n in (0, 1, 2):
+        assert len(lisser(np.ones(n), 3)) == n
+        assert probas_vers_intervalles(np.arange(n) * 4, np.ones(n)) == []

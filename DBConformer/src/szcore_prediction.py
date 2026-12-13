@@ -22,7 +22,7 @@ from src.szcore_lecture import pretraiter_fichier, pretraiter_raw
 
 def predire_windows(modele, r: dict, appareil="cpu") -> dict:
     # r = output of pretraiter_raw / pretraiter_fichier 
-    probas = predire(modele, torch.from_numpy(r["X"]), appareil)
+    probas = predire(modele, torch.from_numpy(r["X"]), appareil) if len(r["X"]) else np.zeros(0)
     return {"debuts": r["debuts"], "probas": probas, "plates": r["plates"],
             "secondes_signal": r["secondes_signal"]}
 

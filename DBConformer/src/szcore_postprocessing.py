@@ -29,11 +29,12 @@ class Reglages:
 
 
 def lisser(p: np.ndarray, largeur: int = 3) -> np.ndarray:  # ! At the edges, we average only the neighbours that exist!
-    if largeur <= 1:
+    if largeur <= 1 or len(p) == 0:
         return p.astype(float)
     noyau = np.ones(largeur)
-    somme = np.convolve(p, noyau, mode="same")
-    nombre = np.convolve(np.ones(len(p)), noyau, mode="same")
+    milieu = slice(largeur // 2, largeur // 2 + len(p))
+    somme = np.convolve(p, noyau)[milieu]
+    nombre = np.convolve(np.ones(len(p)), noyau)[milieu]
     return somme / nombre
 
 

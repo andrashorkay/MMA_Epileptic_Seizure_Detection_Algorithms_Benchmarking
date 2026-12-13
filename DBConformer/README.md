@@ -4,7 +4,7 @@ Reimplementation of DBConformer (Wang et al., IEEE JBHI 2026), trained on neonat
 
 The trained weights are in `models/dbconformer_nicu_final.pt`, so no training is needed to detect seizures.
 
-## Quick start with Docker
+## To run with Docker
 
 Run everything from `DBConformer/`.
 
@@ -57,6 +57,43 @@ Recordings must be sampled at 256 Hz, with either the 19 electrodes in common av
 2. **Prediction** (`szcore_prediction.py`): gives one seizure probability per window.
 3. **Post-processing** (`szcore_postprocessing.py`): uses moving average over 3 windows, threshold at 0.5, merging of consecutive windows, removal of events shorter than 10 s.
 
+## Design choices
+
+The paper does not release its NICU data loader or its trained weights, and leaves several details open. These are the choices we made.
+
+**Data and training**
+
+| Choice | Reason |
+|---|---|
+| 40 babies, 55,157 windows | These are the babies with seizures annotated by all three experts. The paper reports 39 babies and 52,534 windows; we could not explain the difference. |
+| Standard longitudinal bipolar montage (18 pairs) | The paper does not list its pairs, so we assumed the banana montage. |
+| Notch at 50 Hz (Q = 30) and 4th-order Butterworth, zero phase, applied to each window | The paper gives the frequencies, but not the filter type or order. |
+| Seizure label by majority vote of the 3 experts for each second, with at least 2 seizure seconds out of 4 for a window | The paper does not say how to go from seconds to windows. |
+| Flat windows kept, no amplitude normalisation, no class weights | The paper does not mention any of these steps. |
+| No validation set: we keep the model of the last epoch | Same as the official code. |
+| Final model trained on all 40 babies with seed 1 | SzCORE needs a single model. |
+| Both weighted and binary F1 computed | The paper's text and supplement define F1 differently. |
+
+**Differences from the official model code**
+
+| Choice | Reason |
+|---|---|
+| The signal is cropped to 8 × 128 samples | The official code always removes the last sample, which gives 7 patches instead of 8 and crashes with 1024 samples. |
+| 10 attention heads | The supplement says 2, but the official code uses 10. |
+
+With the same weights, our model gives the same outputs as the official one (`tests/test_model.py`).
+
+**SzCORE evaluation**
+
+| Choice | Reason |
+|---|---|
+| Same preprocessing as for NICU | The model must see the same kind of input as in training. |
+| Threshold of 0.5 | Same decision rule as in training. |
+| Moving average over 3 windows | Removes isolated peaks. |
+| Events shorter than 10 s removed | Usual minimum duration of a seizure. We set it after looking at one Siena recording, before computing any full-dataset score. |
+| Gaps between events not filled | The SzCORE scorer already merges events less than 90 s apart. |
+| No tuning on Siena or CHB-MIT | They are our test sets. |
+
 ## Results
 
 Window-based scores on NICU, leave-one-subject-out over 40 babies (mean ± std over 5 seeds):
@@ -98,9 +135,21 @@ python3 -m pytest tests
 
 ## Structure
 
+| File in `src/` | Role |
+|---|---|
+| `nicu_preprocessing.py` | turns the recording of one baby into labelled windows |
+| `preparer_donnees.py` | preprocesses all the babies and saves them |
+| `model.py` | DBConformer model |
+| `entrainement_loso.py` | leave-one-subject-out training and evaluation |
+| `resumer_resultats.py` | averages the leave-one-subject-out scores |
+| `entrainement_final.py` | trains the final model and saves its weights |
+| `szcore_lecture.py` | reads and preprocesses a SzCORE recording |
+| `szcore_prediction.py` | computes the seizure probability of each window |
+| `szcore_postprocessing.py` | turns the probabilities into seizure events and writes the `.tsv` file |
+| `szcore_dataset.py` | runs the three previous steps on a whole dataset |
+
 | Folder | Content |
 |---|---|
-| `src/` | preprocessing, model, training, SzCORE pipeline |
 | `models/` | trained weights |
 | `tests/` | automatic tests |
 | `notebooks/` | exploration scripts |
