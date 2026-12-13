@@ -1,14 +1,10 @@
-"""Training with the LOSO (Leave-One-Subject-Out) (comme dans le paper)
-avec les mêmes réglages que dans le paper (Adam, lr 1e-3, batch 512, 200 époques). 
-Les data doivent d'abord être préparées avec
-`python3 -m src.preparer_donnees`.
+# LOSO training similar to the one mentionned in the paper (with the same parameters (Adam, lr 1e-3, batch 512, 200 epochs) ) (Watch out: the data must be prepared with `python3 -m src.preparer_donnees` first)
+# run from DBConformer/ :
+    # To try it locally:
+    # python3 -m src.entrainement_loso --epoques 2 --graines 1 --nom essai_local
+    # For the full training (on a cluster): 
+    # python3 -m src.entrainement_loso --nom complet     
 
-Lancer depuis le dossier DBConformer/ :
-    # essai rapide en local
-    python3 -m src.entrainement_loso --epoques 2 --graines 1 --nom essai_local
-    # protocole complet (sur le RCP)
-    python3 -m src.entrainement_loso --nom complet     
-"""
 import argparse
 import random
 import time
@@ -27,14 +23,9 @@ from src.preparer_donnees import DOSSIER_PRETRAITE
 DOSSIER_RESULTATS = RACINE / "results"
 
 
-# ---------------------------------------------------------------------------
-# Données
-# ---------------------------------------------------------------------------
-def charger_bebes(dossier: Path = DOSSIER_PRETRAITE, bebes=None, sans_plates=False):
-    """Charge les bébés préparés et les met bout à bout.
 
-    Renvoie X (N, 18, 1024), y (N,) et qui (N,) : le numéro du bébé de chaque fenêtre.
-    """
+# Data
+def charger_bebes(dossier: Path = DOSSIER_PRETRAITE, bebes=None, sans_plates=False):
     if bebes is None:
         bebes = sorted(int(f.stem.split("_")[1]) for f in dossier.glob("bebe_*.npz"))
     if not bebes:
@@ -50,20 +41,16 @@ def charger_bebes(dossier: Path = DOSSIER_PRETRAITE, bebes=None, sans_plates=Fal
 
 
 def separer(qui: np.ndarray, bebe_test: int):
-    """Masques booléens : entraînement = tous les autres bébés, test = bebe_test."""
     test = qui == bebe_test
     return ~test, test
 
 
-# ---------------------------------------------------------------------------
-# Métriques
-# ---------------------------------------------------------------------------
-def metriques(y_vrai, proba_crise):
-    """Scores en %, comme dans le papier. Décision = proba > 0,5 (= argmax).
 
-    On calcule les deux F1 car le papier est ambigu (pondéré dans le texte,
-    binaire dans le supplément).
-    """
+# Metrics
+
+def metriques(y_vrai, proba_crise):
+    # we calculate two different F1 score bc the paper was ambiguous about which one was used
+    
     y_pred = (proba_crise > 0.5).astype(int)
     deux_classes = len(np.unique(y_vrai)) == 2
     return {
@@ -74,9 +61,7 @@ def metriques(y_vrai, proba_crise):
     }
 
 
-# ---------------------------------------------------------------------------
-# Entraînement d'un pli
-# ---------------------------------------------------------------------------
+# Training of one fold
 def fixer_graine(graine: int):
     random.seed(graine)
     np.random.seed(graine)
@@ -95,7 +80,7 @@ def predire(modele, X, appareil, taille_lot=1024):
 
 
 def entrainer_un_pli(X_train, y_train, X_test, y_test, args, appareil):
-    """Entraîne un modèle neuf sur (X_train, y_train) et le note sur (X_test, y_test)."""
+
     modele = entrainer(X_train, y_train, args, appareil)
     # Évaluation avec le modèle de la dernière époque (pas d'early stopping)
     proba = predire(modele, X_test, appareil)
@@ -103,10 +88,7 @@ def entrainer_un_pli(X_train, y_train, X_test, y_test, args, appareil):
 
 
 def entrainer(X_train, y_train, args, appareil):
-    """Entraîne un modèle neuf sur (X_train, y_train) et le renvoie.
 
-    Utilisé par le LOSO (un modèle par pli) et par l'entraînement final (src/entrainement_final.py).
-    """
     modele = DBConformer(n_voies=X_train.shape[1], n_echantillons=X_train.shape[2]).to(appareil)
     optimiseur = torch.optim.Adam(modele.parameters(), lr=args.lr)
     poids_classes = torch.tensor([1.0, args.poids_crise], device=appareil)
@@ -134,9 +116,9 @@ def entrainer(X_train, y_train, args, appareil):
     return modele
 
 
-# ---------------------------------------------------------------------------
-# Boucle LOSO complète
-# ---------------------------------------------------------------------------
+
+# Full LOSO loop
+
 def lancer_loso(args):
     appareil = torch.device(args.appareil if args.appareil != "auto"
                             else ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -177,10 +159,7 @@ def lancer_loso(args):
 
 
 def resumer(fichiers):
-    """Moyenne sur les bébés pour chaque graine, puis moyenne et écart-type sur les graines.
 
-    `fichiers` : un CSV, ou une liste de CSV (par ex. un par job sur le cluster).
-    """
     if isinstance(fichiers, (str, Path)):
         fichiers = [fichiers]
     r = pd.concat([pd.read_csv(f) for f in fichiers], ignore_index=True)

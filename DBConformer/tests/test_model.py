@@ -1,13 +1,8 @@
-"""Tests du modèle DBConformer.
+# Test of the DBConformer model: we check that same weights means same output (compared to the paper)
+# It need a copy of the official repo. DBConformer/external/DBConformer_officiel : git clone https://github.com/wzwvv/DBConformer external/DBConformer_officiel
+# Run from  DBConformer/ :
+#   python3 -m pytest tests -v
 
-Le test principal compare notre modèle au code officiel : mêmes poids -> mêmes sorties.
-Il demande une copie du dépôt officiel dans DBConformer/external/DBConformer_officiel :
-    git clone https://github.com/wzwvv/DBConformer external/DBConformer_officiel
-(sinon il est sauté).
-
-Lancer depuis le dossier DBConformer/ :
-python3 -m pytest tests -v
-"""
 import importlib.util
 import sys
 import types

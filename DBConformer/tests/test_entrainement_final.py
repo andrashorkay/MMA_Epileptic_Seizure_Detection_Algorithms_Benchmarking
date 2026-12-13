@@ -1,7 +1,6 @@
-"""Test de l'entraînement final, sur de fausses données (pas besoin des vrais EEG).
+# Tests the final training on fake data
+# run from DBConformer/ : python3 -m pytest tests -v
 
-Lancer depuis DBConformer/ : python3 -m pytest tests -v
-"""
 import torch
 
 from src.entrainement_final import charger_modele, entrainer_final, lire_arguments
@@ -19,7 +18,7 @@ def test_les_poids_sauvegardes_redonnent_le_meme_modele(tmp_path):
     modele, infos = charger_modele(sortie)
     assert infos["bebes"] == [1, 2, 3] and infos["n_fenetres"] == 72
 
-    # Deux relectures du fichier donnent exactement les mêmes prédictions
+    # Reading the same file twice give the same predictions
     autre, _ = charger_modele(sortie)
     x = torch.randn(4, 18, 1024)
     with torch.no_grad():

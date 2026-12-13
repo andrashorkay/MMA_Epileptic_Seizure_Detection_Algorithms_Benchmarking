@@ -1,12 +1,7 @@
-"""Regroupe plusieurs fichiers de résultats LOSO et affiche le score final.
+# Puts together multiple LOSO results to show the final score (takes an empirical mean)
+# Lancer depuis DBConformer/ :
+   # python3 -m src.resumer_resultats "results/loso_reference_b*.csv"
 
-Sur le cluster, chaque job écrit son propre CSV (un par bébé test), par exemple
-results/loso_reference_b1.csv, results/loso_reference_b4.csv, ...
-Ce script les lit tous et fait la moyenne comme pour un seul fichier.
-
-Lancer depuis DBConformer/ :
-    python3 -m src.resumer_resultats "results/loso_reference_b*.csv"
-"""
 import glob
 import sys
 

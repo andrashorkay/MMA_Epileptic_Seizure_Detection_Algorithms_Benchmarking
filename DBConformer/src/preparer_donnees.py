@@ -1,16 +1,9 @@
-"""Preprocessing de tous les bébés (1 fois)
-Pour chaque bébé : data/raw/nicu/eegN.edf  ->  data/processed/nicu/bebe_N.npz
-(contient X (N, 18, 1024), y (N,) et plates (N,)).
+# Preprocessing of all the NICU babies that have anotated crises from the 3 experts (40 babies).
+# 
+# Lancer depuis DBConformer/ :
+    #3python3 -m src.preparer_donnees             all the available babies
+    # python3 -m src.preparer_donnees 1 4 5      only some selected babies
 
-Par défaut on prend les bébés dont les crises ont été
-annotées par les 3 experts (cf le fichier clinical_information.csv).
-Les bébés dont le fichier EDF n'est pas présent sont simplement sautés. 
-
-Lancer depuis DBConformer/ :
-    python3 -m src.preparer_donnees            # tous les bébés du consensus présents
-    python3 -m src.preparer_donnees 1 4 5      # seulement ces bébésinto a single number ranging from 0 to 1.
-    
-"""
 import sys
 from pathlib import Path
 
@@ -23,7 +16,6 @@ DOSSIER_PRETRAITE = RACINE / "data/processed/nicu"
 
 
 def bebes_consensus(dossier: Path = NICU_DIR) -> list[int]:
-    # Les bébés dont les crises ont été vues par les 3 experts (40 bébés)
     info = pd.read_csv(dossier / "clinical_information.csv")
     colonne = "Number of Reviewers Annotating Seizure"
     return sorted(info.loc[info[colonne] == 3, "ID"].astype(int).tolist())

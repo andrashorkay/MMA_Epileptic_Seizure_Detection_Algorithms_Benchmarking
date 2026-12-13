@@ -1,0 +1,17 @@
+40 fichier(s) lus
+
+Moyenne sur les bébés, par graine :
+          auc  f1_pondere  f1_binaire    bca
+graine                                      
+1       75.64       76.45       36.64  65.62
+2       75.31       75.96       35.30  64.74
+3       75.11       76.43       34.07  63.99
+4       75.66       75.33       33.71  63.81
+5       75.51       78.41       38.21  65.48
+
+Final (moyenne ± écart-type sur les graines) :
+  auc          75.45 ± 0.21
+  f1_pondere   76.52 ± 1.03
+  f1_binaire   35.58 ± 1.67
+  bca          64.73 ± 0.74
+Cible du papier : AUC 72.08, F1 79.23, BCA 65.21

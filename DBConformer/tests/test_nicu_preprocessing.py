@@ -1,9 +1,7 @@
-"""Tests du preprocessing pour le  NICU dataset sur des signaux fabriqués,
-et sur le bébé 1.
+# Test of the preprocessing methors on the 1st baby of the NICU dataset and on built signals
+# run from DBConformer/ :
+# python3 -m pytest tests/test_nicu_preprocessing.py -v
 
-Pour run depuis le dossier DBConformer/ :
-python3 -m pytest tests/test_nicu_preprocessing.py -v
-"""
 import numpy as np
 import pytest
 
@@ -25,7 +23,7 @@ def test_montage_est_une_difference():
 
 
 def test_montage_ignore_la_reference():
-    #Ajouter le même signal à toutes les électrodes ne change pas les voies bipolaires
+    # Adding the same signal to every electrode doesn't change the bipolar channels.
     rng = np.random.default_rng(1)
     U = rng.normal(size=(19, 100))
     ref = rng.normal(size=100)
@@ -33,7 +31,7 @@ def test_montage_ignore_la_reference():
 
 
 def test_decouper_garde_l_ordre_du_temps():
-    B = np.arange(18 * (3 * LONGUEUR + 7), dtype=float).reshape(18, -1)  # 3 fenêtres + un reste
+    B = np.arange(18 * (3 * LONGUEUR + 7), dtype=float).reshape(18, -1)  
     X = decouper(B, 3)
     assert X.shape == (3, 18, LONGUEUR)
     for i in range(3):
@@ -50,7 +48,7 @@ def test_filtrer_garde_10hz_et_coupe_50hz():
     sinus10 = np.sin(2 * np.pi * 10 * t)
     sinus50 = np.sin(2 * np.pi * 50 * t)
     X = (sinus10 + sinus50)[None, None, :]
-    Y = filtrer(X)[0, 0, 200:-200]  # on ignore les bords
+    Y = filtrer(X)[0, 0, 200:-200]  
     np.testing.assert_allclose(Y, sinus10[200:-200], atol=0.1)
 
 
@@ -59,12 +57,12 @@ def test_bebe_1():
     r = pretraiter_bebe(1)
     assert r["X"].shape == (1748, 18, 1024)
     assert r["y"].shape == (1748,)
-    assert r["y"][93] == 1    # 372-376 s : en pleine crise
-    assert r["y"][675] == 0   # 2700-2704 s : pas de crise
-    assert r["plates"][500]   # 2000-2004 s : signal plat
+    assert r["y"][93] == 1    
+    assert r["y"][675] == 0  
+    assert r["plates"][500]   
 
 
 def test_nom_electrode_accepte_ref_et_Ref():
-    # Le bébé 1 écrit "EEG Fp1-REF", le bébé 4 écrit "EEG Fp1-Ref"
+    # Baby 1 writes "EEG Fp1-REF" but baby 4 writes "EEG Fp1-Ref"
     assert nom_electrode("EEG Fp1-REF") == "Fp1"
     assert nom_electrode("EEG Fp1-Ref") == "Fp1"

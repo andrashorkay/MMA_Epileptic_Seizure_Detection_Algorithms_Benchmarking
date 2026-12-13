@@ -1,7 +1,6 @@
-"""Tests de la boucle LOSO, sur de fausses données (pas besoin des vrais EEG).
+# Tries our LOSO loop on fake data
+# run from DBConformer/ : python3 -m pytest tests -v
 
-Lancer depuis DBConformer/ : python3 -m pytest tests -v
-"""
 import numpy as np
 import pandas as pd
 
@@ -9,7 +8,7 @@ from src.entrainement_loso import charger_bebes, lancer_loso, lire_arguments, me
 
 
 def faux_bebes(dossier, bebes=(1, 2, 3), n=24):
-    # Écrit des bébés factices bebe_N.npz : n fenêtres de bruit, un quart en crise
+    # write made up babies
     rng = np.random.default_rng(0)
     for b in bebes:
         y = np.zeros(n, dtype=int)
@@ -25,7 +24,7 @@ def test_le_bebe_test_n_est_jamais_dans_l_entrainement():
     train, test = separer(qui, 2)
     assert set(qui[test]) == {2}
     assert 2 not in set(qui[train])
-    assert (train ^ test).all()  # chaque fenêtre est dans exactement un des deux
+    assert (train ^ test).all()  
 
 
 def test_charger_et_retirer_les_plates(tmp_path):
@@ -53,8 +52,8 @@ def test_boucle_complete_et_reprise(tmp_path):
                            "--dossier-resultats", str(tmp_path / "res")])
     fichier = lancer_loso(args)
     r = pd.read_csv(fichier)
-    assert sorted(r["bebe_test"]) == [1, 2, 3]  # un pli par bébé
+    assert sorted(r["bebe_test"]) == [1, 2, 3]  
     assert (r["n_test"] == 24).all()
 
-    lancer_loso(args)  # relancer ne refait pas les plis déjà faits
+    lancer_loso(args)  
     assert len(pd.read_csv(fichier)) == 3

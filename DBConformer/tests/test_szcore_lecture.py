@@ -81,3 +81,44 @@ def test_electrode_manquante():
 def test_mauvaise_frequence():
     with pytest.raises(ValueError, match="Fréquence"):
         pretraiter_raw(faux_raw(faux_signal(10), [n + "-Avg" for n in NOMS_SZCORE], fs=200))
+
+
+NOMS_CHBMIT = ["FP1-F3", "F3-C3", "C3-P3", "P3-O1", "FP1-F7", "F7-T7", "T7-P7", "P7-O1", "FZ-CZ",
+               "CZ-PZ", "FP2-F4", "F4-C4", "C4-P4", "P4-O2", "FP2-F8", "F8-T8", "T8-P8", "P8-O2"]
+EN_ANCIENS_NOMS = {"T7": "T3", "T8": "T4", "P7": "T5", "P8": "T6"}
+
+
+def bipolaire_chbmit(U):
+    lignes = []
+    for nom in NOMS_CHBMIT:
+        a, b = (EN_ANCIENS_NOMS.get(x, x).capitalize() for x in nom.split("-"))
+        lignes.append(U[NOMS_SZCORE.index(a)] - U[NOMS_SZCORE.index(b)])
+    return np.array(lignes)
+
+
+def test_nouveaux_noms_10_20():
+    assert nom_electrode("T7") == "T3" and nom_electrode("P8") == "T6"
+
+
+def test_bipolaire_chbmit_meme_resultat_que_19_electrodes():
+    U = faux_signal(20)
+    referentiel = pretraiter_raw(faux_raw(U, [n + "-Avg" for n in NOMS_SZCORE]))
+    bipolaire = pretraiter_raw(faux_raw(bipolaire_chbmit(U), NOMS_CHBMIT))
+    np.testing.assert_allclose(bipolaire["X"], referentiel["X"], atol=1e-3)
+    assert bipolaire["secondes_signal"] == referentiel["secondes_signal"]
+
+
+def test_bipolaire_ecrit_a_l_envers():
+    U = faux_signal(20)
+    B = bipolaire_chbmit(U)
+    noms = list(NOMS_CHBMIT)
+    i = noms.index("FP2-F4")
+    noms[i], B[i] = "F4-FP2", -B[i]
+    np.testing.assert_allclose(pretraiter_raw(faux_raw(B, noms))["X"],
+                               pretraiter_raw(faux_raw(bipolaire_chbmit(U), NOMS_CHBMIT))["X"], atol=1e-3)
+
+
+def test_bipolaire_incomplet():
+    U = faux_signal(10)
+    with pytest.raises(ValueError, match="manquantes"):
+        pretraiter_raw(faux_raw(bipolaire_chbmit(U)[:17], NOMS_CHBMIT[:17]))
