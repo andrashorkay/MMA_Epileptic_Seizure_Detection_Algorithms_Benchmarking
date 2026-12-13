@@ -1,0 +1,28 @@
+{
+    "Name": "Helsinki NICU Neonatal EEG Seizure Annotations (BIDS conversion)",
+    "BIDSVersion": "1.8.0",
+    "HEDVersion": "score_1.1.0",
+    "DatasetType": "raw",
+    "Authors": [
+        "Nathan Stevenson",
+        "Karoliina Tapani",
+        "Leena Lauronen",
+        "Sampsa Vanhatalo"
+    ],
+    "HowToAcknowledge": "Stevenson, N., Tapani, K., Lauronen, L., and Vanhatalo, S. A dataset of neonatal EEG recordings with seizures annotations. Zenodo (2018). https://doi.org/10.5281/zenodo.4940267",
+    "DatasetDOI": "doi:10.5281/zenodo.4940267",
+    "License": "CC-BY-4.0",
+    "GeneratedBy": [
+        {
+            "Name": "epilepsy2bids",
+            "Description": "Conversion of the NICU EEG dataset into BIDS format using an extension of the epilepsy2bids library."
+        }
+    ],
+    "SourceDatasets": [
+        {
+            "URL": "https://zenodo.org/records/4940267",
+            "DOI": "https://doi.org/10.5281/zenodo.4940267",
+            "Version": "v4"
+        }
+    ]
+}

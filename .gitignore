@@ -1,9 +1,45 @@
-CBraMod/
+# Independent working repositories
+/CBraMod/
+/CBraMod_run04/
 
-# Datasets: large files, download locally, never push to GitHub
-data/raw/*
-!data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
-epilepsy2bids/
-data/
+# Upstream epilepsy2bids auxiliary files
+/epilepsy2bids/.github/
+/epilepsy2bids/tests/data/
+
+# Datasets
+/data/*
+!/data/README.md
+!/data/.gitkeep
+
+# Model weights
+/weights/*
+!/weights/README.md
+!/weights/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+
+# Editors
+.vscode/
+.idea/
+
+# Data and model artefacts
+*.pth
+*.pt
+*.ckpt
+*.edf
+*.pkl
+
+# LaTeX compilation
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
