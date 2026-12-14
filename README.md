@@ -235,6 +235,12 @@ The validation procedure is designed to assess all 79 EEG recordings and the ann
 - **Dataset completeness:** successful conversion of all 79 recordings and their corresponding annotations for each expert.
 
 The validation scripts and instructions for executing the tests are provided in the [`epilepsy2bids`](./epilepsy2bids/) subdirectory.
+
+### 10.3 Attempted Conversion of CHSZ
+
+We also considered converting [CHSZ](https://zenodo.org/records/19333249), a paediatric dataset of 27 patients, but did not pursue it. The public version contains 4 s windows with one label each, instead of continuous recordings. In the two files we examined (subjects 7 and 15), these windows come from separate excerpts placed one after the other, and half of the windows of subject 7 are duplicates. A continuous recording therefore could not be reconstructed for these subjects, and event-based scores would not be meaningful. The conversion would require the original raw recordings.
+
+
 ## 11. Known Limitations
 
 The following limitations should be considered when interpreting the benchmarking results:
