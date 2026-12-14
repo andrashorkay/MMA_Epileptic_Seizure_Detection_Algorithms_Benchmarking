@@ -57,7 +57,7 @@ The SeizeIT1 dataset [\[7\]](#ref-seizeit) contains long-term EEG recordings fro
 
 ### 3.4 TUH
 
-The Temple University Hospital EEG Seizure Corpus (TUSZ) [\[8\]](#ref-tuh)is a subset of the TUH EEG Corpus containing clinical EEG recordings from 675 patients, with expert seizure annotations. Access requires authorisation from the dataset provider.
+The Temple University Hospital EEG Seizure Corpus (TUSZ) [\[8\]](#ref-tuh) is a subset of the TUH EEG Corpus containing clinical EEG recordings from 675 patients, with expert seizure annotations. Access requires authorisation from the dataset provider.
 
 - [Original dataset and access instructions](https://isip.piconepress.com/projects/nedc/html/tuh_eeg/)
 - [SzCORE dataset description](https://epilepsybenchmarks.com/datasets/tuh/)
@@ -66,7 +66,7 @@ The Temple University Hospital EEG Seizure Corpus (TUSZ) [\[8\]](#ref-tuh)is a s
 
 The Helsinki Neonatal Intensive Care Unit (NICU) dataset [\[9\]](#ref-nicu) contains EEG recordings from 79 neonates, with seizure annotations independently provided by three experts. The dataset is openly accessible.
 
-The original dataset release does not follow the SzCORE data format. As part of this project, the `epilepsy2bids` library was extended to support its conversion. Further details are provided in [Section 11](#11-nicu-to-bids-extension).
+The original dataset release does not follow the SzCORE data format. As part of this project, the `epilepsy2bids` library was extended to support its conversion. Further details are provided in [Section 10](#10-nicu-to-bids-extension).
 
 - [Original dataset – Zenodo](https://zenodo.org/records/4940267)
 - [Dataset publication](https://doi.org/10.1038/sdata.2019.39)
@@ -87,6 +87,38 @@ The project uses the following libraries provided by the framework:
 - [`timescoring`](https://github.com/esl-epfl/timescoring): computation of sample-based and event-based seizure detection metrics.
 - [`szcore-evaluation`](https://github.com/esl-epfl/szcore-evaluation): evaluation of predicted seizure annotations against reference annotations.
 
+### 4.2 Experimental Protocol
+
+The experimental protocol is designed to assess both seizure detection performance and the ability of the selected models to generalise across different EEG datasets. The experiments comprise the following evaluation strategies:
+
+- **Within-dataset evaluation:** assessment of model performance on held-out patients from the dataset used for training or fine-tuning.
+- **Cross-dataset evaluation:** assessment of model generalisation to other EEG datasets without further training or dataset-specific optimisation.
+- **Model-specific experiments:** investigation of alternative preprocessing, training and inference strategies, including approaches to address class imbalance, temporal aggregation and classification threshold selection.
+
+Where models are trained or fine-tuned within this project, patient-independent data partitioning is used for the benchmarking experiments. Validation data are used for model and inference configuration selection, and the test datasets are reserved for performance evaluation.
+
+The selected inference configurations, like the classification thresholds, are kept fixed during test and cross-dataset evaluation. Details of dataset partitioning, training configurations and inference procedures are provided in the documentation of each model.
+
+### 4.3 Evaluation Metrics
+
+Performance is evaluated using the two complementary scoring methodologies defined by SzCORE [\[1\]](#ref-szcore):
+
+- **Sample-based evaluation:** predicted and reference annotations are compared at a temporal resolution of 1 Hz to assess the agreement between predicted and annotated seizure intervals.
+- **Event-based evaluation:** individual seizure detections are assessed based on temporal overlap between predicted and reference events, accounting for the temporal tolerances and event-processing rules defined by the framework.
+
+The following performance metrics are reported:
+
+| Metric | Description |
+|---|---|
+| Sensitivity (Recall) | Proportion of reference seizure samples or events correctly detected. |
+| Precision | Proportion of predicted seizure samples or events corresponding to reference annotations. |
+| F1-score | Harmonic mean of sensitivity and precision. |
+| False alarms per day (FA/day) | Number of false-positive seizure events normalised to 24 hours of recording. |
+
+Additional classification metrics, such as ROC-AUC and the PR-AUC, are computed where applicable to assess model discrimination independently of the selected classification threshold.
+
+The official SzCORE evaluation metrics are used for the cross-model comparison, while additional classification metrics are used for model-specific performance analyses.
+
 ## 5. Repository Structure
 
 The repository is organised into model-specific subdirectories. Each model subdirectory contains its implementation, adaptations and instructions for reproducing the corresponding experiments.
@@ -105,13 +137,12 @@ MMA_Epileptic_Seizure_Detection_Algorithms_Benchmarking/
 ├── results/           # Benchmarking results
 ├── src/               # Shared source code
 ├── tests/             # Testing and validation scripts
-├── weights/           # Model weights
 ├── LICENSE
 ├── README.md
 └── requirements.txt
 ```
 
-Model-specific dependencies, preprocessing procedures, training configurations and inference instructions are documented in the corresponding subdirectories. The EEG datasets are not distributed with this repository.
+Model-specific preprocessing procedures, training configurations, inference and evaluation instructions are documented in the corresponding subdirectories.
 
 ## 6. Installation and Environment
 
@@ -172,15 +203,13 @@ The extension follows the existing structure and conversion methodology of the `
 - Conversion of EEG recordings and seizure annotations into the SzCORE-compatible format.
 - Generation of the required BIDS metadata and directory structure.
 - Preservation of the original sampling frequency of 256 Hz.
-- Annotation of three experts are processed independently, so the dataset can be evaluated against eahc expert's annotations without the need for a consensur labelling strategy (which could be a future extension).
+- Annotation of three experts are processed independently, so the dataset can be evaluated against each expert's annotations without the need for a consensus labelling strategy (which could be a future extension).
 
 The  implementation is available in the [`epilepsy2bids`](./epilepsy2bids/) subdirectory, with instructions on how to use and how to run validation tests. 
 
-### 10.3 Validation
+### 10.2 Validation
 
-The conversion procedure is validated across all 79 EEG recordings and the annotations of all three experts to ensure that the conversion preserves the original EEG information and seizure annotations while satisfying the SzCORE data format requirements.
-
-The validation procedure covers the following acceptance criteria:
+The validation procedure is designed to assess all 79 EEG recordings and the annotations of all three experts, ensuring that the conversion preserves the original EEG information and seizure annotations while satisfying the SzCORE data format requirements. The validation procedure covers the following acceptance criteria:
 
 - **Recording integrity:** preservation of recording durations, sampling frequencies and sample counts.
 - **Channel configuration:** correct channel naming, ordering and reference montage in accordance with SzCORE requirements.
@@ -191,7 +220,7 @@ The validation procedure covers the following acceptance criteria:
 - **Dataset completeness:** successful conversion of all 79 recordings and their corresponding annotations for each expert.
 
 The validation scripts and instructions for executing the tests are provided in the [`epilepsy2bids`](./epilepsy2bids/) subdirectory.
-## 12. Known Limitations
+## 11. Known Limitations
 
 The following limitations should be considered when interpreting the benchmarking results:
 
@@ -202,7 +231,8 @@ The following limitations should be considered when interpreting the benchmarkin
 - **Computational and time constraints:** the number of training experiments, the range of configurations investigated and the extent of hyperparameter optimisation were limited by the computational resources and time available for this project. Consequently, the reported results do not necessarily represent the optimal achievable performance of each model.
 - **Reproducibility of published results:** differences between the original experimental procedures and the SzCORE benchmarking protocol, including dataset partitioning, preprocessing, inference and evaluation methodologies, limit direct comparability with the performance reported in the original publications.
 - **Limited evaluation on neonatal EEG:** not all selected models were evaluated on the Helsinki NICU dataset. Extending the benchmarking experiments to include all three models on neonatal EEG would provide further insights into their suitability for neonatal seizure detection and their ability to generalise across different age groups and clinical populations. This constitutes a direction for future work.
-## 13. Team Contributions
+- Potential overlap between pretraining and evaluation datasets: CBraMod was originally pretrained on the Temple University Hospital EEG Corpus (TUEG), while the TUH EEG Seizure Corpus (TUSZ), a subset of the broader corpus, is used for cross-dataset evaluation in this project. As the extent of potential overlap between the pretraining and evaluation recordings has not been established, the corresponding results should be interpreted with caution.
+## 12. Team Contributions
 
 Each team member was primarily responsible for the implementation, adaptation to SzCORE and performance evaluation of one of the three selected models.
 
@@ -215,7 +245,7 @@ Each team member was primarily responsible for the implementation, adaptation to
 The selection of models, definition of the benchmarking methodology, cross-model comparison and preparation of the final report were collaborative efforts.
 
 Feedback, suggestions and questions regarding the overall project or individual model implementations are welcome and may be addressed to the corresponding team member(s).
-## 14. References and Acknowledgements
+## 13. References and Acknowledgements
 
 ### Scientific Publications
 
@@ -224,6 +254,12 @@ Feedback, suggestions and questions regarding the overall project or individual 
 
 <a name="ref-cbramod"></a>
 [2] Wang, J., Zhao, S., Luo, Z., Zhou, Y., Jiang, H., Li, S., Li, T., & Pan, G. (2025). *CBraMod: A Criss-Cross Brain Foundation Model for EEG Decoding*. International Conference on Learning Representations (ICLR). https://arxiv.org/abs/2412.07236
+
+<a name="ref-dbconformer"></a>
+[3] Wang, Z., Wang, H., Jia, T., He, X., Li, S., & Wu, D. (2026). *DBConformer: Dual-Branch Convolutional Transformer for EEG Decoding*. IEEE Journal of Biomedical and Health Informatics, 30(5), 4134–4147. https://doi.org/10.1109/JBHI.2025.3622725
+
+<a name="ref-pyseizure"></a>
+[4] Chybowski, B., Abdullateef, S., Haule, H., Gonzalez-Sulser, A., & Escudero, J. (2025). *PySeizure: A Single Machine Learning Classifier Framework to Detect Seizures in Diverse Datasets*. arXiv preprint arXiv:2508.07253. https://arxiv.org/abs/2508.07253
 
 <a name="ref-chbmit"></a>
 [5] Guttag, J. (2010). *CHB-MIT Scalp EEG Database* (version 1.0.0). PhysioNet. https://doi.org/10.13026/C2K01R
