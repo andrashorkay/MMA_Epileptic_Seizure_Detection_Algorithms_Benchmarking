@@ -9,6 +9,7 @@ This project benchmarks three machine learning approaches for epileptic seizure 
 
 As an additional contribution to the Embedded Systems Laboratory, the project extends the [`epilepsy2bids`](https://github.com/esl-epfl/epilepsy2bids) library [\[1\]](#ref-szcore) to support the conversion of the Helsinki neonatal EEG dataset into a BIDS-compatible format.
 ## 2. Selected Models
+
 ### 2.1 CBraMod
 
 [CBraMod](https://github.com/wjq-learning/CBraMod) (Criss-Cross Brain Foundation Model), introduced by Wang et al. (2025) [\[2\]](#ref-cbramod), is a foundation model for EEG decoding published at ICLR 2025. Its architecture employs a criss-cross transformer that separately models spatial and temporal dependencies through parallel attention mechanisms.
@@ -23,7 +24,21 @@ The implementation and adaptation of CBraMod can be found in the [CBraMod subdir
 - [Original implementation and pretrained weights](https://github.com/wjq-learning/CBraMod)
 - **Licence:** MIT
 
+
 ### 2.2 DBConformer
+
+[DBConformer](https://github.com/wzwvv/DBConformer) (Dual-Branch Convolutional Transformer), introduced by Wang et al. (2026) [\[3\]](#ref-dbconformer), is a compact network for EEG decoding (about 198,000 parameters) published in the IEEE Journal of Biomedical and Health Informatics. Its architecture combines convolutions and Transformers in two parallel branches: a temporal branch, which models how the signal evolves, and a spatial branch, which models how the EEG channels relate to each other.
+
+The original authors evaluated the model on motor imagery, visual evoked potentials and seizure detection. For seizure detection, they used two datasets, including the [Helsinki NICU dataset](https://zenodo.org/records/4940267) of neonatal EEG [\[9\]](#ref-nicu).
+
+The original source code is publicly available, but the trained weights and the NICU data loader are not. This project therefore reimplements the model and the training pipeline, reproduces the published evaluation on NICU, and trains a final model on 40 neonates. This model is then evaluated, without further training, on older patients within the [SzCORE](https://epilepsybenchmarks.com/) benchmarking framework [\[1\]](#ref-szcore).
+
+The implementation and adaptation of DBConformer can be found in the [DBConformer subdirectory](./DBConformer/), together with the trained weights, detailed documentation and instructions for reproducing the experiments.
+
+- [Original publication](https://arxiv.org/abs/2506.21140)
+- [Original implementation](https://github.com/wzwvv/DBConformer)
+- **Licence:** PolyForm Noncommercial 1.0.0 (original implementation)
+
 ### 2.3 PySeizure
 
 ## 3. Datasets
