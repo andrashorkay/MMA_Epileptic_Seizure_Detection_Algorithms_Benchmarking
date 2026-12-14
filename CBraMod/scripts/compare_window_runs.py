@@ -1,0 +1,263 @@
+import argparse
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+
+DATASETS = {
+    "chbmit": "CHB-MIT",
+    "siena": "Siena",
+    "seizeit": "SeizeIT",
+    "tuh": "TUH",
+}
+
+RUN_LABELS = {
+    "chbmit_run01": "Run 01 - Baseline",
+    "chbmit_run02": "Run 02 - Oversampling",
+    "chbmit_run03": "Run 03 - Augmentation",
+    "chbmit_run04": "Run 04 - Reproduction",
+}
+
+WINDOW_METRICS = {
+    "ROC_AUC": "Pooled ROC-AUC",
+    "PR_AUC": "Pooled PR-AUC",
+    "sensitivity": "Window sensitivity",
+    "specificity": "Window specificity",
+    "precision": "Window precision",
+    "F1": "Window F1",
+    "FP_windows_per_hour": "False-positive windows per hour",
+}
+
+PATIENT_METRICS = {
+    "mean_patient_ROC_AUC": "Mean patient ROC-AUC",
+    "mean_patient_PR_AUC": "Mean patient PR-AUC",
+}
+
+
+def find_metrics_file(root, filename):
+
+    matches = sorted(root.rglob(filename))
+
+    if not matches:
+        return None
+
+    if len(matches) != 1:
+        raise RuntimeError(f"Multiple files found for {filename}: {matches}")
+
+    return matches[0]
+
+
+def plot_metrics(df, metrics, runs, output_dir):
+
+    datasets = list(DATASETS)
+    x = np.arange(len(datasets))
+
+    width = 0.8 / len(runs)
+
+    for metric, ylabel in metrics.items():
+        fig, ax = plt.subplots(figsize=(10, 5))
+
+        for i, run in enumerate(runs):
+            subset = df[df["run"] == run]
+
+            values = (
+                subset.set_index("dataset")[metric]
+                .reindex(datasets)
+                .to_numpy(dtype=float)
+            )
+
+            offset = (i - (len(runs) - 1) / 2) * width
+
+            ax.bar(
+                x + offset,
+                values,
+                width=width,
+                label=RUN_LABELS.get(run, run),
+            )
+
+        ax.set_xticks(x)
+        ax.set_xticklabels(DATASETS.values())
+
+        ax.set_ylabel(ylabel)
+        ax.set_title(ylabel + " across training runs")
+
+        if metric == "FP_windows_per_hour":
+            ax.set_ylim(bottom=0)
+        else:
+            ax.set_ylim(0, 1)
+
+        ax.grid(axis="y", alpha=0.25)
+        ax.set_axisbelow(True)
+        ax.legend()
+
+        fig.tight_layout()
+
+        fig.savefig(
+            output_dir / f"comparison_{metric}.png",
+            dpi=300,
+            bbox_inches="tight",
+        )
+
+        plt.close(fig)
+
+
+def main():
+
+    parser = argparse.ArgumentParser(
+        description="Compare window and patient metrics across runs."
+    )
+
+    parser.add_argument(
+        "--runs",
+        nargs="+",
+        type=Path,
+        required=True,
+    )
+
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        required=True,
+    )
+
+    args = parser.parse_args()
+
+    args.output_dir.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    window_frames = []
+    patient_frames = []
+    patient_summaries = []
+
+    for run_dir in args.runs:
+        root = run_dir / "diagnostics" / "window_comparison"
+
+        for dataset in DATASETS:
+            window_path = find_metrics_file(
+                root,
+                f"{dataset}_window_metrics.csv",
+            )
+
+            patient_path = find_metrics_file(
+                root,
+                f"{dataset}_patient_metrics.csv",
+            )
+
+            if window_path is None:
+                print(f"Pending: {run_dir.name} / {dataset}")
+
+                continue
+
+            window_df = pd.read_csv(window_path)
+
+            if len(window_df) != 1:
+                raise RuntimeError(f"Expected one summary row: {window_path}")
+
+            window_df["run"] = run_dir.name
+            window_df["dataset"] = dataset
+
+            window_frames.append(window_df)
+
+            print("Loaded:", window_path)
+
+            if patient_path is None:
+                print(f"Patient metrics missing: {run_dir.name} / {dataset}")
+
+                continue
+
+            patient_df = pd.read_csv(patient_path)
+
+            patient_df["run"] = run_dir.name
+            patient_df["dataset"] = dataset
+
+            patient_frames.append(patient_df)
+
+            roc = pd.to_numeric(
+                patient_df["ROC_AUC"],
+                errors="coerce",
+            )
+
+            pr = pd.to_numeric(
+                patient_df["PR_AUC"],
+                errors="coerce",
+            )
+
+            valid = roc.notna() & pr.notna()
+
+            patient_summaries.append(
+                {
+                    "run": run_dir.name,
+                    "dataset": dataset,
+                    "patients": len(patient_df),
+                    "patients_with_valid_auc": valid.sum(),
+                    "mean_patient_ROC_AUC": roc[valid].mean(),
+                    "mean_patient_PR_AUC": pr[valid].mean(),
+                    "std_patient_ROC_AUC": roc[valid].std(),
+                    "std_patient_PR_AUC": pr[valid].std(),
+                }
+            )
+
+    if not window_frames:
+        raise RuntimeError("No window metrics found.")
+
+    windows = pd.concat(
+        window_frames,
+        ignore_index=True,
+    )
+
+    windows.to_csv(
+        args.output_dir / "combined_window_metrics.csv",
+        index=False,
+    )
+
+    runs = [path.name for path in args.runs]
+
+    plot_metrics(
+        windows,
+        WINDOW_METRICS,
+        runs,
+        args.output_dir,
+    )
+
+    print("\n=== Pooled window comparison ===")
+
+    print(windows[["run", "dataset", *WINDOW_METRICS.keys()]].to_string(index=False))
+
+    if patient_frames:
+        patients = pd.concat(
+            patient_frames,
+            ignore_index=True,
+        )
+
+        patients.to_csv(
+            args.output_dir / "combined_patient_metrics.csv",
+            index=False,
+        )
+
+        summary = pd.DataFrame(patient_summaries)
+
+        summary.to_csv(
+            args.output_dir / "patient_summary_comparison.csv",
+            index=False,
+        )
+
+        plot_metrics(
+            summary,
+            PATIENT_METRICS,
+            runs,
+            args.output_dir,
+        )
+
+        print("\n=== Mean patient comparison ===")
+        print(summary.to_string(index=False))
+
+    print("\nResults saved to:", args.output_dir)
+    print("PASS: Window comparison completed.")
+
+
+if __name__ == "__main__":
+    main()

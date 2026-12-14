@@ -1,7 +1,3 @@
-# Independent working repositories
-/CBraMod/
-/CBraMod_run04/
-
 # Upstream epilepsy2bids auxiliary files
 /epilepsy2bids/.github/
 /epilepsy2bids/tests/data/
@@ -10,11 +6,6 @@
 /data/*
 !/data/README.md
 !/data/.gitkeep
-
-# Model weights
-/weights/*
-!/weights/README.md
-!/weights/.gitkeep
 
 # Python
 __pycache__/
@@ -43,3 +34,6 @@ __pycache__/
 *.log
 *.out
 *.synctex.gz
+
+# Operating system metadata
+.DS_Store

@@ -1,0 +1,14 @@
+.git/
+__pycache__/
+*.pyc
+
+data/
+pretrained_weights/
+outputs/
+
+*.edf
+*.mat
+*.pkl
+*.pth
+
+.venv/
