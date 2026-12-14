@@ -1,0 +1,85 @@
+# Numerical computing and data processing
+numpy
+pandas
+scipy
+scikit-learn
+numba
+pyarrow
+PyYAML
+
+# Deep learning and machine learning
+torch
+einops
+torchinfo
+torchmetrics
+ptflops
+pytorch-metric-learning
+xgboost
+jax
+
+# EEG and signal processing
+mne
+pyedflib
+resampy
+eeglib
+eegtools
+librosa
+wfdb
+edflib-python
+edfio
+pywavelets
+pylpsd
+
+# Data storage and handling
+h5py
+lmdb
+lmdbm
+ujson
+chardet
+
+# Parallel and distributed computing
+multiprocess
+dask[complete]
+
+# Hyperparameter optimisation
+hyperopt
+optuna
+optuna-dashboard
+
+# Statistical analysis and model interpretation
+statsmodels
+shap
+
+# Visualisation and monitoring
+matplotlib
+seaborn
+umap-learn
+graphviz
+networkx
+tensorboard
+
+# SzCORE benchmarking
+szcore-evaluation
+timescoring
+
+# Utilities
+tqdm
+termcolor
+
+# Testing
+pytest
+pytest-mock
+pytest-cov
+coverage
+
+# Extended epilepsy2bids implementation
+-e ./epilepsy2bids
+
+# PySeizure GPU dependencies
+# To be confirmed
+# --extra-index-url https://pypi.nvidia.com
+# cuml-cu12
+# pylibraft-cu12
+# cudf-cu12
+# ucxx-cu12
+# dask-cudf-cu12
