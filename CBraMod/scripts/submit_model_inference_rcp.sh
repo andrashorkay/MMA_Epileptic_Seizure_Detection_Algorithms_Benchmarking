@@ -3,7 +3,7 @@ set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
     echo "Usage: $0 RUN DATASET WEIGHTS_FILENAME"
-    echo "RUN: run02, run03 or run04"
+    echo "RUN: run01, run02, run03 or run04"
     echo "DATASET: validation, test, siena, seizeit, tuh"
     exit 1
 fi
@@ -17,6 +17,9 @@ EXPERIMENT_ROOT="/mnt/home/seizure-benchmark/experiments"
 DATASET_ROOT="/mnt/course-cs-433/shared-ro/szcore/bids"
 
 case "$RUN" in
+    run01)
+        EXPERIMENT_DIR="$EXPERIMENT_ROOT/cbramod_chbmit_run01"
+        ;;
     run02)
         EXPERIMENT_DIR="$EXPERIMENT_ROOT/cbramod_chbmit_run02_oversampling"
         ;;

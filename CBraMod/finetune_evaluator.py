@@ -1,15 +1,15 @@
 import numpy as np
 import torch
 from sklearn.metrics import (
-    balanced_accuracy_score,
-    f1_score,
-    confusion_matrix,
-    cohen_kappa_score,
-    roc_auc_score,
-    precision_recall_curve,
     auc,
-    r2_score,
+    balanced_accuracy_score,
+    cohen_kappa_score,
+    confusion_matrix,
+    f1_score,
     mean_squared_error,
+    precision_recall_curve,
+    r2_score,
+    roc_auc_score,
 )
 from tqdm import tqdm
 

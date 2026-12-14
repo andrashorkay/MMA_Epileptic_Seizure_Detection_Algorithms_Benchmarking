@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import pyedflib
 import torch
-from scripts.preprocess_szcore_one import CHANNELS, FS, WINDOW_SECONDS
-from scripts.eeg_montage import prepare_edf_channels
 
-from scripts.inference_szcore_one import load_recording, load_model
+from scripts.eeg_montage import prepare_edf_channels
+from scripts.inference_szcore_one import load_model, load_recording
+from scripts.preprocess_szcore_one import CHANNELS, FS, WINDOW_SECONDS
 from scripts.sliding_window_inference import sliding_window_inference
 
 
@@ -42,6 +42,8 @@ def predictions_complete(output_path, expected_onsets):
     try:
         df = pd.read_csv(output_path)
         required_columns = ["onset", "duration", "seizure_probability"]
+        if not all(column in df.columns for column in required_columns):
+            return False
 
         if len(expected_onsets) == 0:
             return df.empty
@@ -57,8 +59,7 @@ def predictions_complete(output_path, expected_onsets):
             return False
 
         return True
-
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, KeyError):
         return False
 
 

@@ -1,12 +1,11 @@
-import torch
-from torch.utils.data import Dataset, DataLoader
-import numpy as np
-from utils.util import to_tensor
 import os
-import random
-import lmdb
 import pickle
+
+import numpy as np
 from scipy import signal
+from torch.utils.data import DataLoader, Dataset
+
+from utils.util import to_tensor
 
 
 class CustomDataset(Dataset):

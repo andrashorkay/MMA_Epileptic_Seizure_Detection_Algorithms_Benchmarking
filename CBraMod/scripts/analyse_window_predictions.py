@@ -3,15 +3,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from sklearn.metrics import (
-    roc_auc_score,
-    precision_recall_curve,
     auc,
+    precision_recall_curve,
+    roc_auc_score,
 )
 
 from scripts.preprocess_szcore_one import load_seizures
-
 
 WINDOW_SECONDS = 10
 THRESHOLD = 0.5
@@ -47,26 +45,15 @@ def calculate_metrics(y, p):
         "prevalence": n_positive / len(y),
         "ROC_AUC": roc_auc,
         "PR_AUC": pr_auc,
-        "sensitivity": (
-            tp / n_positive if n_positive else np.nan
-        ),
-        "specificity": (
-            tn / n_negative if n_negative else np.nan
-        ),
-        "precision": (
-            tp / (tp + fp) if tp + fp else 0.0
-        ),
-        "F1": (
-            2 * tp / (2 * tp + fp + fn)
-            if 2 * tp + fp + fn else 0.0
-        ),
+        "sensitivity": (tp / n_positive if n_positive else np.nan),
+        "specificity": (tn / n_negative if n_negative else np.nan),
+        "precision": (tp / (tp + fp) if tp + fp else 0.0),
+        "F1": (2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else 0.0),
         "TP": tp,
         "FP": fp,
         "TN": tn,
         "FN": fn,
-        "FP_windows_per_hour": (
-            fp / (len(y) * WINDOW_SECONDS / 3600)
-        ),
+        "FP_windows_per_hour": (fp / (len(y) * WINDOW_SECONDS / 3600)),
     }
 
 
@@ -76,11 +63,7 @@ def analyse_dataset(
     dataset_name,
     output_dir,
 ):
-    prediction_files = sorted(
-        predictions_dir.rglob(
-            "*_eeg_stride-1_predictions.csv"
-        )
-    )
+    prediction_files = sorted(predictions_dir.rglob("*_eeg_stride-1_predictions.csv"))
 
     if not prediction_files:
         raise ValueError("No prediction files found.")
@@ -89,12 +72,8 @@ def analyse_dataset(
     recording_results = []
     skipped_recordings = 0
 
-    for i, prediction_file in enumerate(
-        prediction_files, start=1
-    ):
-        relative = prediction_file.relative_to(
-            predictions_dir
-        )
+    for i, prediction_file in enumerate(prediction_files, start=1):
+        relative = prediction_file.relative_to(predictions_dir)
 
         patient = relative.parts[0]
 
@@ -124,14 +103,10 @@ def analyse_dataset(
             continue
 
         onsets = df["onset"].to_numpy()
-        probabilities = df[
-            "seizure_probability"
-        ].to_numpy()
+        probabilities = df["seizure_probability"].to_numpy()
 
         if not np.isfinite(probabilities).all():
-            raise ValueError(
-                f"Invalid probabilities: {prediction_file}"
-            )
+            raise ValueError(f"Invalid probabilities: {prediction_file}")
 
         seizures = load_seizures(annotation_file)
 
@@ -139,10 +114,7 @@ def analyse_dataset(
 
         # Identical any-overlap rule to training.
         for start, end in seizures:
-            labels |= (
-                (onsets < end)
-                & (onsets + WINDOW_SECONDS > start)
-            )
+            labels |= (onsets < end) & (onsets + WINDOW_SECONDS > start)
 
         if patient not in patient_data:
             patient_data[patient] = {
@@ -152,25 +124,24 @@ def analyse_dataset(
 
         patient_data[patient]["labels"].append(labels)
 
-        patient_data[patient]["probabilities"].append(
-            probabilities
-        )
+        patient_data[patient]["probabilities"].append(probabilities)
 
         metrics = calculate_metrics(
             labels,
             probabilities,
         )
 
-        recording_results.append({
-            "patient": patient,
-            "recording": str(relative),
-            **metrics,
-        })
+        recording_results.append(
+            {
+                "patient": patient,
+                "recording": str(relative),
+                **metrics,
+            }
+        )
 
         if i % 500 == 0 or i == len(prediction_files):
             print(
-                f"Processed {i}/{len(prediction_files)} "
-                "recordings",
+                f"Processed {i}/{len(prediction_files)} recordings",
                 flush=True,
             )
 
@@ -183,19 +154,19 @@ def analyse_dataset(
     for patient, data in sorted(patient_data.items()):
         labels = np.concatenate(data["labels"])
 
-        probabilities = np.concatenate(
-            data["probabilities"]
-        )
+        probabilities = np.concatenate(data["probabilities"])
 
         metrics = calculate_metrics(
             labels,
             probabilities,
         )
 
-        patient_results.append({
-            "patient": patient,
-            **metrics,
-        })
+        patient_results.append(
+            {
+                "patient": patient,
+                **metrics,
+            }
+        )
 
         all_labels.append(labels)
         all_probabilities.append(probabilities)
@@ -213,13 +184,17 @@ def analyse_dataset(
         np.concatenate(all_probabilities),
     )
 
-    pooled_df = pd.DataFrame([{
-        "dataset": dataset_name,
-        "recordings": len(prediction_files),
-        "skipped_recordings": skipped_recordings,
-        "patients": len(patient_df),
-        **pooled,
-    }])
+    pooled_df = pd.DataFrame(
+        [
+            {
+                "dataset": dataset_name,
+                "recordings": len(prediction_files),
+                "skipped_recordings": skipped_recordings,
+                "patients": len(patient_df),
+                **pooled,
+            }
+        ]
+    )
 
     output_dir.mkdir(parents=True, exist_ok=True)
 

@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 
 import pandas as pd
-
 from szcore_evaluation.evaluate import evaluate_dataset
 
 

@@ -4,21 +4,17 @@ from pathlib import Path
 
 import pyedflib
 
-from scripts.preprocess_szcore_one import (
-    FS,
-    WINDOW_SECONDS,
-    SAMPLES_PER_WINDOW,
-    CHANNELS,
-    load_seizures,
-)
-
+from scripts.chbmit_splits import get_split
 from scripts.eeg_montage import (
     prepare_edf_channels,
     read_edf_bipolar,
 )
-
-from scripts.chbmit_splits import get_split
-
+from scripts.preprocess_szcore_one import (
+    CHANNELS,
+    FS,
+    SAMPLES_PER_WINDOW,
+    load_seizures,
+)
 
 AUGMENTATION_STRIDE = 5
 SEIZURE_MARGIN = 1
@@ -32,27 +28,20 @@ def get_augmented_starts(seizures, total_samples):
     starts = set()
 
     for seizure_start, seizure_end in seizures:
-
         if not 0 <= seizure_start < seizure_end <= recording_duration:
             raise ValueError(
-                f"Invalid seizure interval: "
-                f"{seizure_start}, {seizure_end}"
+                f"Invalid seizure interval: {seizure_start}, {seizure_end}"
             )
 
-        first_sample = round(
-            (seizure_start - SEIZURE_MARGIN) * FS
-        )
+        first_sample = round((seizure_start - SEIZURE_MARGIN) * FS)
 
-        stop_sample = round(
-            (seizure_end + SEIZURE_MARGIN) * FS
-        )
+        stop_sample = round((seizure_end + SEIZURE_MARGIN) * FS)
 
         for start_sample in range(
             first_sample,
             stop_sample,
             AUGMENTATION_STRIDE * FS,
         ):
-
             end_sample = start_sample + SAMPLES_PER_WINDOW
 
             # Reject incomplete windows
@@ -68,8 +57,7 @@ def get_augmented_starts(seizures, total_samples):
 
             # Require actual seizure overlap
             if not any(
-                start_time < end and end_time > start
-                for start, end in seizures
+                start_time < end and end_time > start for start, end in seizures
             ):
                 continue
 
@@ -84,9 +72,7 @@ def augment_recording(edf_path, output_dir):
     Generate additional positive windows from one recording.
     """
 
-    events_path = edf_path.with_name(
-        edf_path.name.replace("_eeg.edf", "_events.tsv")
-    )
+    events_path = edf_path.with_name(edf_path.name.replace("_eeg.edf", "_events.tsv"))
 
     seizures = load_seizures(events_path)
 
@@ -96,17 +82,11 @@ def augment_recording(edf_path, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     with pyedflib.EdfReader(str(edf_path)) as edf:
+        indices, labels, total_samples = prepare_edf_channels(edf, CHANNELS, FS)
 
-        indices, labels, total_samples = prepare_edf_channels(
-            edf, CHANNELS, FS
-        )
-
-        starts = get_augmented_starts(
-            seizures, total_samples
-        )
+        starts = get_augmented_starts(seizures, total_samples)
 
         for start_sample in starts:
-
             X = read_edf_bipolar(
                 edf,
                 indices,
@@ -117,8 +97,7 @@ def augment_recording(edf_path, output_dir):
             )
 
             output_file = output_dir / (
-                f"{edf_path.stem}_augmented_"
-                f"{start_sample:010d}.pkl"
+                f"{edf_path.stem}_augmented_{start_sample:010d}.pkl"
             )
 
             temporary_file = output_file.with_suffix(".pkl.tmp")
@@ -154,7 +133,6 @@ def augment_dataset(dataset_dir, output_dir):
     training_recordings = []
 
     for edf_path in recordings:
-
         relative_path = edf_path.relative_to(dataset_dir)
         subject = int(relative_path.parts[0].removeprefix("sub-"))
 
@@ -168,7 +146,6 @@ def augment_dataset(dataset_dir, output_dir):
     augmented_recordings = 0
 
     for edf_path in training_recordings:
-
         count = augment_recording(edf_path, output_dir)
 
         total_augmented += count
@@ -183,16 +160,11 @@ def augment_dataset(dataset_dir, output_dir):
 
 
 if __name__ == "__main__":
-
     parser = argparse.ArgumentParser()
 
-    parser.add_argument(
-        "--dataset-dir", type=Path, required=True
-    )
+    parser.add_argument("--dataset-dir", type=Path, required=True)
 
-    parser.add_argument(
-        "--output-dir", type=Path, required=True
-    )
+    parser.add_argument("--output-dir", type=Path, required=True)
 
     args = parser.parse_args()
 

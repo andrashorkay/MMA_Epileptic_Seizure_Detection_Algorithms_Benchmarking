@@ -1,8 +1,8 @@
 import argparse
 from pathlib import Path
 
-import pandas as pd
 import matplotlib.pyplot as plt
+import pandas as pd
 
 
 def plot_training_metrics(results_dir):
@@ -14,8 +14,7 @@ def plot_training_metrics(results_dir):
 
     best_epoch = df.loc[df["roc_auc"].idxmax(), "epoch"]
 
-    def plot_metrics(columns, labels, ylabel, title, filename,
-                     ylim=None):
+    def plot_metrics(columns, labels, ylabel, title, filename, ylim=None):
 
         fig, ax = plt.subplots(figsize=(10, 5))
 
@@ -46,8 +45,7 @@ def plot_training_metrics(results_dir):
         ax.grid(alpha=0.25)
         ax.legend()
         fig.tight_layout()
-        fig.savefig(plots_dir / f"{filename}.png", dpi=300,
-                    bbox_inches="tight")
+        fig.savefig(plots_dir / f"{filename}.png", dpi=300, bbox_inches="tight")
 
         plt.close(fig)
 
@@ -57,7 +55,7 @@ def plot_training_metrics(results_dir):
         ["Training loss"],
         "Binary cross-entropy loss",
         "Training loss evolution",
-        "training_loss"
+        "training_loss",
     )
 
     # Main validation metrics
@@ -67,7 +65,7 @@ def plot_training_metrics(results_dir):
         "Score",
         "Validation performance",
         "validation_metrics",
-        ylim=(0, 1)
+        ylim=(0, 1),
     )
 
     # Sensitivity and specificity
@@ -77,7 +75,7 @@ def plot_training_metrics(results_dir):
         "Score",
         "Validation sensitivity and specificity",
         "sensitivity_specificity",
-        ylim=(0, 1.02)
+        ylim=(0, 1.02),
     )
 
     # Precision and F1-score
@@ -87,7 +85,7 @@ def plot_training_metrics(results_dir):
         "Score",
         "Validation seizure classification",
         "precision_f1",
-        ylim=(0, 1)
+        ylim=(0, 1),
     )
 
     # Learning rate
@@ -96,7 +94,7 @@ def plot_training_metrics(results_dir):
         ["Learning rate"],
         "Learning rate",
         "Learning rate evolution",
-        "learning_rate"
+        "learning_rate",
     )
 
     # False positives and false negatives
@@ -105,7 +103,7 @@ def plot_training_metrics(results_dir):
         ["False positives", "False negatives"],
         "Number of windows",
         "Validation classification errors",
-        "classification_errors"
+        "classification_errors",
     )
 
     print(f"Selected epoch: {best_epoch}")

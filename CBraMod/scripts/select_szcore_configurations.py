@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pandas as pd
 
-
 parser = argparse.ArgumentParser(
     description="Select optimal SzCORE validation configurations."
 )

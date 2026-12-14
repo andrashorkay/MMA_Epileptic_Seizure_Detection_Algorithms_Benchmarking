@@ -1,6 +1,5 @@
 import numpy as np
 
-
 ELECTRODE_ALIASES = {
     "T3": "T7",
     "T4": "T8",

@@ -1,12 +1,12 @@
-from pathlib import Path
 import argparse
 import csv
 import pickle
+from pathlib import Path
 
 import numpy as np
 import pyedflib
-from scripts.eeg_montage import prepare_edf_channels, read_edf_bipolar
 
+from scripts.eeg_montage import prepare_edf_channels, read_edf_bipolar
 
 FS = 256
 WINDOW_SECONDS = 10

@@ -1,14 +1,11 @@
-import os
-from collections import defaultdict
-import pyedflib
-import pyedflib.highlevel as hl
-import numpy as np
-import copy
-import shutil
-import bz2
-import pickle
-import _pickle as cPickle
+import argparse
 import multiprocessing as mp
+import os
+import pickle
+from collections import defaultdict
+
+import numpy as np
+import pyedflib.highlevel as hl
 
 
 # Pickle a file and then compress it into a file with extension
@@ -230,15 +227,6 @@ def start_process(pacient, num, start, end, sum_ind):
     process_files(pacient, valid_channels, channels, start, end)
 
 
-# PARAMETERS
-signals_path = (
-    r"/mnt/course-cs-433/shared-ro/szcore/raw/physionet.org/files/chbmit/1.0.0"
-)
-clean_path = r"/mnt/course-cs-433/scratch-g02/cbramod/run04_reproduction/processed"
-
-if not os.path.exists(clean_path):
-    os.makedirs(clean_path)
-
 # Clean pacients one by one manually with these parameters
 pacient = "04"
 num = "01"  # Reference file
@@ -279,5 +267,21 @@ parameters = [
 # ]
 
 
-with mp.Pool(4) as pool:
-    res = pool.starmap(start_process, parameters)
+def initialise_worker(input_root, output_root):
+    global signals_path, clean_path
+    signals_path = input_root
+    clean_path = output_root
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Original CBraMod preprocessing: channel cleaning."
+    )
+    parser.add_argument("--input-root", required=True)
+    parser.add_argument("--output-root", required=True)
+    args = parser.parse_args()
+    os.makedirs(args.output_root, exist_ok=True)
+    with mp.Pool(
+        4, initializer=initialise_worker, initargs=(args.input_root, args.output_root)
+    ) as pool:
+        res = pool.starmap(start_process, parameters)

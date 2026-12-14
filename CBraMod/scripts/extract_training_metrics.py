@@ -53,14 +53,8 @@ def extract_training_metrics(results_dir):
     df["sensitivity"] = df["tp"] / (df["tp"] + df["fn"])
     df["specificity"] = df["tn"] / (df["tn"] + df["fp"])
     df["precision"] = df["tp"] / (df["tp"] + df["fp"])
-    df["f1_score"] = (
-        2 * df["tp"] /
-        (2 * df["tp"] + df["fp"] + df["fn"])
-    )
-    df["accuracy"] = (
-        (df["tp"] + df["tn"]) /
-        (df["tp"] + df["tn"] + df["fp"] + df["fn"])
-    )
+    df["f1_score"] = 2 * df["tp"] / (2 * df["tp"] + df["fp"] + df["fn"])
+    df["accuracy"] = (df["tp"] + df["tn"]) / (df["tp"] + df["tn"] + df["fp"] + df["fn"])
 
     output_path = results_dir / "training_metrics.csv"
     df.to_csv(output_path, index=False)

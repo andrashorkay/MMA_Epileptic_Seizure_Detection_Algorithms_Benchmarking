@@ -1,29 +1,24 @@
-from pathlib import Path
-from collections import defaultdict
+import argparse
 import pickle
+from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 import pyedflib
 
-from chbmit_splits import get_split
-from preprocess_szcore_one import (
+from scripts.chbmit_splits import get_split
+from scripts.preprocess_szcore_one import (
     CHANNELS,
     FS,
     SAMPLES_PER_WINDOW,
-    standardise_channel,
     load_seizures,
     preprocess_recording,
+    standardise_channel,
 )
 
 
-INPUT_ROOT = Path("/mnt/course-cs-433/shared-ro/szcore/bids/chbmit")
-
-OUTPUT_ROOT = Path("/mnt/course-cs-433/scratch-g02/cbramod/chbmit_split")
-
-
-def main():
-    recordings = sorted(INPUT_ROOT.rglob("*_eeg.edf"))
-
+def main(input_root: Path, output_root: Path):
+    recordings = sorted(input_root.rglob("*_eeg.edf"))
     if not recordings:
         raise FileNotFoundError("No EEG recordings found")
 
@@ -37,25 +32,19 @@ def main():
         try:
             subject = int(path.name.split("_")[0].replace("sub-", ""))
             split = get_split(subject)
-
             with pyedflib.EdfReader(str(path)) as edf:
                 labels = [standardise_channel(label) for label in edf.getSignalLabels()]
-
                 missing = [ch for ch in CHANNELS if ch not in labels]
-
                 duplicates = [ch for ch in CHANNELS if labels.count(ch) > 1]
-
                 if missing or duplicates:
                     raise ValueError(f"Missing: {missing}; duplicates: {duplicates}")
 
                 indices = [labels.index(ch) for ch in CHANNELS]
-
                 for idx in indices:
                     assert edf.getSampleFrequency(idx) == FS
                     assert edf.getPhysicalDimension(idx) == "uV"
 
                 samples = edf.getNSamples()
-
                 assert len({int(samples[idx]) for idx in indices}) == 1
 
                 total_samples = int(samples[indices[0]])
@@ -63,9 +52,7 @@ def main():
                 duration = total_samples / FS
 
             events_path = path.with_name(path.name.replace("_eeg.edf", "_events.tsv"))
-
             seizures = load_seizures(events_path)
-
             for start, end in seizures:
                 assert 0 <= start < end <= duration
 
@@ -87,7 +74,7 @@ def main():
     existing = defaultdict(set)
 
     for split in ("train", "val", "test"):
-        directory = OUTPUT_ROOT / split
+        directory = output_root / split
 
         if directory.exists():
             for path in directory.glob("*.pkl"):
@@ -110,14 +97,11 @@ def main():
 
     skipped = 0
     processed = 0
-
     print("\n=== Resuming preprocessing ===")
 
     for i, (path, split, n_windows) in enumerate(metadata, 1):
-        output_dir = OUTPUT_ROOT / split
-
+        output_dir = output_root / split
         expected = {f"{path.stem}_window_{j:04d}.pkl" for j in range(n_windows)}
-
         present = existing[(split, path.stem)]
 
         if present - expected:
@@ -150,4 +134,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Validate and resume SzCORE CHB-MIT preprocessing."
+    )
+    parser.add_argument("--input-root", type=Path, required=True)
+    parser.add_argument("--output-root", type=Path, required=True)
+    args = parser.parse_args()
+    main(input_root=args.input_root, output_root=args.output_root)

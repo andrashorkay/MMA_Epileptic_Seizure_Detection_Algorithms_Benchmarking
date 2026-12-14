@@ -1,10 +1,9 @@
 import argparse
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-
 
 METHODS = {
     "baseline": "Non-overlapping baseline",
@@ -19,28 +18,22 @@ def plot_threshold_optimisation(results_dir):
 
     results_dir = Path(results_dir)
 
-    df = pd.read_csv(
-        results_dir / "dataset_metrics.csv"
-    )
+    df = pd.read_csv(results_dir / "dataset_metrics.csv")
 
-    best = pd.read_csv(
-        results_dir / "best_per_method.csv"
-    )
+    best = pd.read_csv(results_dir / "best_per_method.csv")
 
     plots_dir = results_dir / "plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
 
-    def plot_metric(column, ylabel, title, filename,
-                    ylim=None):
+    def plot_metric(column, ylabel, title, filename, ylim=None):
 
         fig, ax = plt.subplots(figsize=(10, 5))
 
         for method, label in METHODS.items():
-
             subset = df[df["method"] == method]
             subset = subset.sort_values("threshold")
 
-            line, = ax.plot(
+            (line,) = ax.plot(
                 subset["threshold"],
                 subset[column],
                 label=label,
@@ -113,7 +106,6 @@ def plot_threshold_optimisation(results_dir):
     ]
 
     for column, ylabel, title in metrics:
-
         plot_metric(
             column,
             ylabel,
@@ -133,11 +125,10 @@ def plot_threshold_optimisation(results_dir):
     fig, ax = plt.subplots(figsize=(10, 6))
 
     for method, label in METHODS.items():
-
         subset = df[df["method"] == method]
         subset = subset.sort_values("threshold")
 
-        line, = ax.plot(
+        (line,) = ax.plot(
             subset["false_alarms_per_day"],
             subset["event_sensitivity"],
             marker=".",
@@ -178,9 +169,7 @@ def plot_threshold_optimisation(results_dir):
     plt.close(fig)
 
     # Compare original threshold with optimised configurations
-    original = df[np.isclose(
-        df["threshold"], 0.5, rtol=0, atol=1e-12
-    )]
+    original = df[np.isclose(df["threshold"], 0.5, rtol=0, atol=1e-12)]
 
     print("\n=== Original threshold of 0.5 ===")
     print(original.to_string(index=False))
@@ -192,7 +181,6 @@ def plot_threshold_optimisation(results_dir):
 
 
 if __name__ == "__main__":
-
     parser = argparse.ArgumentParser()
 
     parser.add_argument(

@@ -3,16 +3,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from chbmit_splits import get_split
+from scripts.chbmit_splits import get_split
 
 
 def preprocess_all(input_root, output_root, execute=False):
     recordings = sorted(input_root.rglob("*_eeg.edf"))
-
     if not recordings:
         raise FileNotFoundError(f"No EEG recordings found in {input_root}")
-
-    script = Path(__file__).with_name("preprocess_szcore_one.py")
 
     counts = {"train": 0, "val": 0, "test": 0}
     subjects = {"train": set(), "val": set(), "test": set()}
@@ -20,9 +17,7 @@ def preprocess_all(input_root, output_root, execute=False):
     for edf_path in recordings:
         subject_name = edf_path.name.split("_")[0]
         subject_id = int(subject_name.replace("sub-", ""))
-
         split = get_split(subject_id)
-
         events_path = edf_path.with_name(
             edf_path.name.replace("_eeg.edf", "_events.tsv")
         )
@@ -31,10 +26,10 @@ def preprocess_all(input_root, output_root, execute=False):
             raise FileNotFoundError(events_path)
 
         output_dir = output_root / split
-
         command = [
             sys.executable,
-            str(script),
+            "-m",
+            "scripts.preprocess_szcore_one",
             "--edf",
             str(edf_path),
             "--output-dir",
@@ -42,7 +37,6 @@ def preprocess_all(input_root, output_root, execute=False):
         ]
 
         print(f"{edf_path.name} -> {split}", flush=True)
-
         if execute:
             subprocess.run(command, check=True)
 

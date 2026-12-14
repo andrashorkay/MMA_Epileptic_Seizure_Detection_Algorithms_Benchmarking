@@ -4,7 +4,7 @@ from timeit import default_timer as timer
 
 import numpy as np
 import torch
-from torch.nn import CrossEntropyLoss, BCEWithLogitsLoss, MSELoss
+from torch.nn import BCEWithLogitsLoss, CrossEntropyLoss, MSELoss
 from tqdm import tqdm
 
 from finetune_evaluator import Evaluator

@@ -1,10 +1,9 @@
 import argparse
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-
 
 DATASETS = {
     "chbmit": "CHB-MIT test",
@@ -26,18 +25,12 @@ def load_results(input_dir):
     patient_results = {}
 
     for name, label in DATASETS.items():
-        pooled = pd.read_csv(
-            input_dir / f"{name}_window_metrics.csv"
-        )
+        pooled = pd.read_csv(input_dir / f"{name}_window_metrics.csv")
 
-        patients = pd.read_csv(
-            input_dir / f"{name}_patient_metrics.csv"
-        )
+        patients = pd.read_csv(input_dir / f"{name}_patient_metrics.csv")
 
         if len(pooled) != 1:
-            raise ValueError(
-                f"Expected one pooled result for {name}"
-            )
+            raise ValueError(f"Expected one pooled result for {name}")
 
         pooled["dataset"] = label
 
@@ -68,9 +61,7 @@ def save_figure(fig, output_dir, filename):
 
 
 def plot_window_auc(results, output_dir):
-    fig, axes = plt.subplots(
-        1, 2, figsize=(12, 5)
-    )
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
     for ax, metric, title in zip(
         axes,
@@ -226,9 +217,7 @@ def plot_pr_auc_vs_prevalence(results, output_dir):
 
 
 def plot_patient_auc(patient_results, output_dir):
-    fig, axes = plt.subplots(
-        1, 2, figsize=(13, 6)
-    )
+    fig, axes = plt.subplots(1, 2, figsize=(13, 6))
 
     rng = np.random.default_rng(3407)
 
@@ -241,18 +230,11 @@ def plot_patient_auc(patient_results, output_dir):
         labels = []
 
         for name, label in DATASETS.items():
-            values = (
-                patient_results[name][metric]
-                .dropna()
-                .to_numpy()
-                * 100
-            )
+            values = patient_results[name][metric].dropna().to_numpy() * 100
 
             distributions.append(values)
 
-            labels.append(
-                f"{label}\n(n={len(values)})"
-            )
+            labels.append(f"{label}\n(n={len(values)})")
 
         boxplot = ax.boxplot(
             distributions,
@@ -280,12 +262,8 @@ def plot_patient_auc(patient_results, output_dir):
             patch.set_alpha(0.45)
 
         # Display individual patients, including outliers.
-        for i, values in enumerate(
-            distributions, start=1
-        ):
-            jitter = rng.uniform(
-                -0.12, 0.12, len(values)
-            )
+        for i, values in enumerate(distributions, start=1):
+            jitter = rng.uniform(-0.12, 0.12, len(values))
 
             ax.scatter(
                 i + jitter,
@@ -296,9 +274,7 @@ def plot_patient_auc(patient_results, output_dir):
                 zorder=3,
             )
 
-        ax.set_xticks(
-            np.arange(1, len(labels) + 1)
-        )
+        ax.set_xticks(np.arange(1, len(labels) + 1))
 
         ax.set_xticklabels(labels)
 
@@ -337,9 +313,7 @@ def plot_false_positives(
     total_fp = patients["FP"].sum()
 
     if total_fp == 0:
-        print(
-            f"No false positives for {dataset_name}"
-        )
+        print(f"No false positives for {dataset_name}")
         return
 
     top_patients = (
@@ -348,9 +322,7 @@ def plot_false_positives(
         .sort_values("FP", ascending=True)
     )
 
-    percentage = (
-        100 * top_patients["FP"].sum() / total_fp
-    )
+    percentage = 100 * top_patients["FP"].sum() / total_fp
 
     fig, ax = plt.subplots(figsize=(9, 6))
 
@@ -366,9 +338,7 @@ def plot_false_positives(
         padding=4,
     )
 
-    ax.set_xlabel(
-        "False-positive ten-second windows"
-    )
+    ax.set_xlabel("False-positive ten-second windows")
 
     ax.set_title(
         f"{DATASETS[dataset_name]}: "
@@ -401,9 +371,7 @@ def main(input_dir, output_dir):
         exist_ok=True,
     )
 
-    results, patient_results = load_results(
-        input_dir
-    )
+    results, patient_results = load_results(input_dir)
 
     plot_window_auc(results, output_dir)
 
@@ -431,9 +399,7 @@ def main(input_dir, output_dir):
         index=False,
     )
 
-    print(
-        "\nPASS: Window diagnostic plots generated."
-    )
+    print("\nPASS: Window diagnostic plots generated.")
 
 
 if __name__ == "__main__":

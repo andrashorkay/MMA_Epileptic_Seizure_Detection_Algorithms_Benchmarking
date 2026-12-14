@@ -5,9 +5,8 @@ import numpy as np
 import pandas as pd
 
 from scripts.aggregate_predictions import aggregate_predictions
-from scripts.score_predictions import score_predictions
 from scripts.preprocess_szcore_one import load_seizures
-
+from scripts.score_predictions import score_predictions
 
 METHODS = [
     "baseline",

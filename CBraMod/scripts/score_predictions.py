@@ -1,7 +1,6 @@
 import numpy as np
-from timescoring.annotations import Annotation
 from timescoring import scoring
-
+from timescoring.annotations import Annotation
 
 EVENT_PARAMETERS = scoring.EventScoring.Parameters(
     toleranceStart=30,

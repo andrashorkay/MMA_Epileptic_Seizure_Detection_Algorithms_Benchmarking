@@ -1,14 +1,16 @@
 import argparse
 from pathlib import Path
 from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 import pyedflib
 import torch
+
 from models.model_for_chb import Model
+from scripts.eeg_montage import prepare_edf_channels, read_edf_bipolar
 from scripts.preprocess_szcore_one import CHANNELS, FS, load_seizures
 from scripts.sliding_window_inference import sliding_window_inference
-from scripts.eeg_montage import prepare_edf_channels, read_edf_bipolar
 
 
 def load_recording(edf_path):

@@ -1,10 +1,9 @@
 import argparse
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-
 
 CONFIGURATIONS = [
     "original_baseline",
@@ -38,20 +37,14 @@ METRICS = {
 
 def load_results(run_dir):
     paths = {
-        "CHB-MIT validation":
-            run_dir / "validation_official_evaluation/official_metrics.csv",
-
-        "CHB-MIT test":
-            run_dir / "test_official_evaluation/official_metrics.csv",
-
-        "Siena":
-            run_dir / "cross_dataset/siena_official_evaluation/official_metrics.csv",
-
-        "SeizeIT":
-            run_dir / "cross_dataset/seizeit_official_evaluation/official_metrics.csv",
-
-        "TUH":
-            run_dir / "cross_dataset/tuh_official_evaluation/official_metrics.csv",
+        "CHB-MIT validation": run_dir
+        / "validation_official_evaluation/official_metrics.csv",
+        "CHB-MIT test": run_dir / "test_official_evaluation/official_metrics.csv",
+        "Siena": run_dir
+        / "cross_dataset/siena_official_evaluation/official_metrics.csv",
+        "SeizeIT": run_dir
+        / "cross_dataset/seizeit_official_evaluation/official_metrics.csv",
+        "TUH": run_dir / "cross_dataset/tuh_official_evaluation/official_metrics.csv",
     }
 
     results = []
@@ -62,13 +55,10 @@ def load_results(run_dir):
 
         df = pd.read_csv(path)
 
-        if (
-            len(df) != len(CONFIGURATIONS)
-            or set(df["configuration"]) != set(CONFIGURATIONS)
+        if len(df) != len(CONFIGURATIONS) or set(df["configuration"]) != set(
+            CONFIGURATIONS
         ):
-            raise ValueError(
-                f"Unexpected configurations in {path}"
-            )
+            raise ValueError(f"Unexpected configurations in {path}")
 
         df["dataset"] = dataset
         results.append(df)
@@ -93,9 +83,7 @@ def plot_metric(ax, results, datasets, metric):
         values = selected[metric].to_numpy() * scale
 
         if not np.isfinite(values).all():
-            raise ValueError(
-                f"Missing or invalid values for {metric}"
-            )
+            raise ValueError(f"Missing or invalid values for {metric}")
 
         bars = ax.bar(
             x + (i - 1.5) * width,
@@ -115,11 +103,7 @@ def plot_metric(ax, results, datasets, metric):
     ax.set_xticks(x)
     ax.set_xticklabels(datasets)
 
-    ax.set_ylabel(
-        f"{METRICS[metric]} (%)"
-        if percentage
-        else METRICS[metric]
-    )
+    ax.set_ylabel(f"{METRICS[metric]} (%)" if percentage else METRICS[metric])
 
     ax.set_title(METRICS[metric], fontweight="bold")
     ax.grid(axis="y", alpha=0.25)

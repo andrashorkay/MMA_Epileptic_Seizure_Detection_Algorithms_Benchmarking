@@ -1,13 +1,12 @@
 import argparse
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 
-from scripts.preprocess_szcore_one import load_seizures
 from scripts.analyse_window_predictions import calculate_metrics
-
+from scripts.preprocess_szcore_one import load_seizures
 
 WINDOW_SECONDS = 10
 
@@ -43,16 +42,10 @@ COLOURS = {
 
 
 def analyse_dataset(predictions_dir, annotations_dir):
-    files = sorted(
-        predictions_dir.rglob(
-            "*_eeg_stride-1_predictions.csv"
-        )
-    )
+    files = sorted(predictions_dir.rglob("*_eeg_stride-1_predictions.csv"))
 
     if not files:
-        raise ValueError(
-            f"No predictions found: {predictions_dir}"
-        )
+        raise ValueError(f"No predictions found: {predictions_dir}")
 
     offset_data = {
         offset: {
@@ -84,46 +77,28 @@ def analyse_dataset(predictions_dir, annotations_dir):
 
         onsets = df["onset"].to_numpy()
 
-        probabilities = df[
-            "seizure_probability"
-        ].to_numpy()
+        probabilities = df["seizure_probability"].to_numpy()
 
         if not np.isfinite(probabilities).all():
-            raise ValueError(
-                f"Invalid probabilities: {path}"
-            )
+            raise ValueError(f"Invalid probabilities: {path}")
 
         if not np.allclose(onsets, np.round(onsets)):
-            raise ValueError(
-                f"Non-integer prediction onsets: {path}"
-            )
+            raise ValueError(f"Non-integer prediction onsets: {path}")
 
         seizures = load_seizures(annotation_path)
 
-        labels = np.zeros(
-            len(onsets), dtype=bool
-        )
+        labels = np.zeros(len(onsets), dtype=bool)
 
         for start, end in seizures:
-            labels |= (
-                (onsets < end)
-                & (onsets + WINDOW_SECONDS > start)
-            )
+            labels |= (onsets < end) & (onsets + WINDOW_SECONDS > start)
 
         for offset in range(WINDOW_SECONDS):
-            mask = (
-                onsets.astype(int) % WINDOW_SECONDS
-                == offset
-            )
+            mask = onsets.astype(int) % WINDOW_SECONDS == offset
 
             if mask.any():
-                offset_data[offset]["labels"].append(
-                    labels[mask]
-                )
+                offset_data[offset]["labels"].append(labels[mask])
 
-                offset_data[offset]["probabilities"].append(
-                    probabilities[mask]
-                )
+                offset_data[offset]["probabilities"].append(probabilities[mask])
 
         if i % 500 == 0 or i == len(files):
             print(
@@ -135,24 +110,20 @@ def analyse_dataset(predictions_dir, annotations_dir):
 
     for offset, data in offset_data.items():
         if not data["labels"]:
-            raise ValueError(
-                f"No windows for offset {offset}"
-            )
+            raise ValueError(f"No windows for offset {offset}")
 
         labels = np.concatenate(data["labels"])
 
-        probabilities = np.concatenate(
-            data["probabilities"]
-        )
+        probabilities = np.concatenate(data["probabilities"])
 
-        metrics = calculate_metrics(
-            labels, probabilities
-        )
+        metrics = calculate_metrics(labels, probabilities)
 
-        results.append({
-            "offset": offset,
-            **metrics,
-        })
+        results.append(
+            {
+                "offset": offset,
+                **metrics,
+            }
+        )
 
     return pd.DataFrame(results)
 
@@ -168,10 +139,7 @@ def plot_alignment(results, output_dir):
         fig, ax = plt.subplots(figsize=(9, 5))
 
         for name, config in DATASETS.items():
-            selected = (
-                results[results["dataset"] == name]
-                .sort_values("offset")
-            )
+            selected = results[results["dataset"] == name].sort_values("offset")
 
             ax.plot(
                 selected["offset"],
@@ -194,9 +162,7 @@ def plot_alignment(results, output_dir):
 
         ax.set_xticks(range(WINDOW_SECONDS))
 
-        ax.set_xlabel(
-            "Starting offset of non-overlapping windows (s)"
-        )
+        ax.set_xlabel("Starting offset of non-overlapping windows (s)")
 
         ax.set_ylabel(f"{title} (%)")
 
@@ -213,10 +179,7 @@ def plot_alignment(results, output_dir):
 
         fig.tight_layout()
 
-        path = (
-            output_dir
-            / f"temporal_alignment_{metric.lower()}.png"
-        )
+        path = output_dir / f"temporal_alignment_{metric.lower()}.png"
 
         fig.savefig(
             path,
@@ -273,16 +236,11 @@ def main(run_dir, output_dir):
         index=False,
     )
 
-    summary = (
-        combined.groupby("dataset")[
-            ["ROC_AUC", "PR_AUC", "sensitivity"]
-        ]
-        .agg(["min", "max", "mean", "std"])
+    summary = combined.groupby("dataset")[["ROC_AUC", "PR_AUC", "sensitivity"]].agg(
+        ["min", "max", "mean", "std"]
     )
 
-    summary.to_csv(
-        output_dir / "temporal_alignment_summary.csv"
-    )
+    summary.to_csv(output_dir / "temporal_alignment_summary.csv")
 
     plot_alignment(combined, output_dir)
 

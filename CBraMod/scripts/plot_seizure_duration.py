@@ -1,11 +1,10 @@
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 
 from scripts.preprocess_szcore_one import load_seizures
-
 
 RUN_DIR = Path("results/chbmit_run01")
 DIAGNOSTICS_DIR = RUN_DIR / "diagnostics"
@@ -27,19 +26,11 @@ DURATION_LABELS = [
 
 
 def analyse_tuh():
-    predictions_dir = (
-        RUN_DIR / "cross_dataset/tuh_predictions"
-    )
+    predictions_dir = RUN_DIR / "cross_dataset/tuh_predictions"
 
-    annotations_dir = Path(
-        "data/szcore_tuh_annotations"
-    )
+    annotations_dir = Path("data/szcore_tuh_annotations")
 
-    files = sorted(
-        predictions_dir.rglob(
-            "*_eeg_stride-1_predictions.csv"
-        )
-    )
+    files = sorted(predictions_dir.rglob("*_eeg_stride-1_predictions.csv"))
 
     if not files:
         raise ValueError("No TUH predictions found.")
@@ -67,49 +58,33 @@ def analyse_tuh():
 
         onsets = df["onset"].to_numpy()
 
-        probabilities = df[
-            "seizure_probability"
-        ].to_numpy()
+        probabilities = df["seizure_probability"].to_numpy()
 
         for start, end in seizures:
-            overlapping = (
-                (onsets < end)
-                & (onsets + WINDOW_SECONDS > start)
-            )
+            overlapping = (onsets < end) & (onsets + WINDOW_SECONDS > start)
 
-            baseline = (
-                overlapping
-                & (onsets % WINDOW_SECONDS == 0)
-            )
+            baseline = overlapping & (onsets % WINDOW_SECONDS == 0)
 
-            baseline_max = (
-                probabilities[baseline].max()
-                if baseline.any()
-                else np.nan
-            )
+            baseline_max = probabilities[baseline].max() if baseline.any() else np.nan
 
             sliding_max = (
-                probabilities[overlapping].max()
-                if overlapping.any()
-                else np.nan
+                probabilities[overlapping].max() if overlapping.any() else np.nan
             )
 
-            results.append({
-                "dataset": "TUH",
-                "patient": relative.parts[0],
-                "recording": str(relative),
-                "onset": start,
-                "duration": end - start,
-                "baseline_max": baseline_max,
-                "sliding_max": sliding_max,
-                "baseline_detected": (
-                    baseline_max > THRESHOLD
-                ),
-                "sliding_detected": (
-                    sliding_max > THRESHOLD
-                ),
-                "available_windows": overlapping.sum(),
-            })
+            results.append(
+                {
+                    "dataset": "TUH",
+                    "patient": relative.parts[0],
+                    "recording": str(relative),
+                    "onset": start,
+                    "duration": end - start,
+                    "baseline_max": baseline_max,
+                    "sliding_max": sliding_max,
+                    "baseline_detected": (baseline_max > THRESHOLD),
+                    "sliding_detected": (sliding_max > THRESHOLD),
+                    "available_windows": overlapping.sum(),
+                }
+            )
 
         if i % 500 == 0:
             print(
@@ -121,14 +96,10 @@ def analyse_tuh():
 
 
 def prepare_results():
-    existing = pd.read_csv(
-        DIAGNOSTICS_DIR / "seizure_duration_analysis.csv"
-    )
+    existing = pd.read_csv(DIAGNOSTICS_DIR / "seizure_duration_analysis.csv")
 
     # Preserve the previous results and add TUH.
-    existing = existing[
-        existing["dataset"].str.lower() != "tuh"
-    ]
+    existing = existing[existing["dataset"].str.lower() != "tuh"]
 
     tuh = analyse_tuh()
 
@@ -172,16 +143,14 @@ def plot_duration_distribution(results):
         patch_artist=True,
     )
 
-    ax.set_xticks(
-        np.arange(1, len(datasets) + 1)
-    )
+    ax.set_xticks(np.arange(1, len(datasets) + 1))
 
-    ax.set_xticklabels([
-        f"{dataset}\n(n={len(values)})"
-        for dataset, values in zip(
-            datasets, distributions
-        )
-    ])
+    ax.set_xticklabels(
+        [
+            f"{dataset}\n(n={len(values)})"
+            for dataset, values in zip(datasets, distributions)
+        ]
+    )
 
     ax.set_yscale("log")
     ax.set_ylabel("Seizure duration (s) — log scale")
@@ -217,12 +186,8 @@ def plot_detection_by_duration(results):
 
     summaries = []
 
-    for ax, dataset in zip(
-        axes.ravel(), datasets
-    ):
-        selected = results[
-            results["dataset"] == dataset
-        ]
+    for ax, dataset in zip(axes.ravel(), datasets):
+        selected = results[results["dataset"] == dataset]
 
         grouped = (
             selected.groupby(
@@ -231,21 +196,15 @@ def plot_detection_by_duration(results):
             )
             .agg(
                 seizures=("duration", "size"),
-                baseline_rate=(
-                    "baseline_detected", "mean"
-                ),
-                sliding_rate=(
-                    "sliding_detected", "mean"
-                ),
+                baseline_rate=("baseline_detected", "mean"),
+                sliding_rate=("sliding_detected", "mean"),
             )
             .reindex(DURATION_LABELS)
         )
 
         grouped["dataset"] = dataset
 
-        summaries.append(
-            grouped.reset_index()
-        )
+        summaries.append(grouped.reset_index())
 
         x = np.arange(len(DURATION_LABELS))
         width = 0.35
@@ -268,13 +227,15 @@ def plot_detection_by_duration(results):
 
         ax.set_xticks(x)
 
-        ax.set_xticklabels([
-            f"{label}\n(n={int(count)})"
-            for label, count in zip(
-                DURATION_LABELS,
-                grouped["seizures"],
-            )
-        ])
+        ax.set_xticklabels(
+            [
+                f"{label}\n(n={int(count)})"
+                for label, count in zip(
+                    DURATION_LABELS,
+                    grouped["seizures"],
+                )
+            ]
+        )
 
         ax.set_ylim(0, 105)
         ax.set_ylabel("Detected seizures (%)")
@@ -323,25 +284,20 @@ def main():
     plot_duration_distribution(results)
     plot_detection_by_duration(results)
 
-    summary = (
-        results.groupby("dataset")
-        .agg(
-            seizures=("duration", "size"),
-            median_duration=("duration", "median"),
-            baseline_detected=("baseline_detected", "sum"),
-            sliding_detected=("sliding_detected", "sum"),
-            baseline_rate=("baseline_detected", "mean"),
-            sliding_rate=("sliding_detected", "mean"),
-            no_available_windows=(
-                "available_windows",
-                lambda x: (x == 0).sum(),
-            ),
-        )
+    summary = results.groupby("dataset").agg(
+        seizures=("duration", "size"),
+        median_duration=("duration", "median"),
+        baseline_detected=("baseline_detected", "sum"),
+        sliding_detected=("sliding_detected", "sum"),
+        baseline_rate=("baseline_detected", "mean"),
+        sliding_rate=("sliding_detected", "mean"),
+        no_available_windows=(
+            "available_windows",
+            lambda x: (x == 0).sum(),
+        ),
     )
 
-    summary.to_csv(
-        OUTPUT_DIR / "seizure_duration_summary.csv"
-    )
+    summary.to_csv(OUTPUT_DIR / "seizure_duration_summary.csv")
 
     print("\n=== Seizure duration summary ===")
     print(summary.to_string())

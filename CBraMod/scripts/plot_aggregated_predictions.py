@@ -1,9 +1,8 @@
 import argparse
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
+import pandas as pd
 
 from scripts.preprocess_szcore_one import load_seizures
 

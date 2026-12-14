@@ -5,59 +5,51 @@ import numpy as np
 import torch
 
 from datasets import (
-    faced_dataset,
-    seedv_dataset,
-    physio_dataset,
-    shu_dataset,
-    isruc_dataset,
-    chb_dataset_oversampling,
-    speech_dataset,
-    mumtaz_dataset,
-    seedvig_dataset,
-    stress_dataset,
-    tuev_dataset,
-    tuab_dataset,
     bciciv2a_dataset,
+    chb_dataset_oversampling,
+    faced_dataset,
+    isruc_dataset,
+    mumtaz_dataset,
+    physio_dataset,
+    seedv_dataset,
+    seedvig_dataset,
+    shu_dataset,
+    speech_dataset,
+    stress_dataset,
+    tuab_dataset,
+    tuev_dataset,
 )
 from finetune_trainer_rcp import Trainer
 from models import (
-    model_for_faced,
-    model_for_seedv,
-    model_for_physio,
-    model_for_shu,
-    model_for_isruc,
-    model_for_chb,
-    model_for_speech,
-    model_for_mumtaz,
-    model_for_seedvig,
-    model_for_stress,
-    model_for_tuev,
-    model_for_tuab,
     model_for_bciciv2a,
+    model_for_chb,
+    model_for_faced,
+    model_for_isruc,
+    model_for_mumtaz,
+    model_for_physio,
+    model_for_seedv,
+    model_for_seedvig,
+    model_for_shu,
+    model_for_speech,
+    model_for_stress,
+    model_for_tuab,
+    model_for_tuev,
 )
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Big model downstream")
-    parser.add_argument(
-        "--seed", type=int, default=3407, help="random seed (default: 0)"
+    parser = argparse.ArgumentParser(
+        description="CBraMod fine-tuning for downstream EEG tasks.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("--cuda", type=int, default=1, help="cuda number (default: 1)")
+    parser.add_argument("--seed", type=int, default=3407, help="random seed")
+    parser.add_argument("--cuda", type=int, default=1, help="cuda number")
+    parser.add_argument("--epochs", type=int, default=50, help="number of epochs")
     parser.add_argument(
-        "--epochs", type=int, default=50, help="number of epochs (default: 5)"
+        "--batch_size", type=int, default=64, help="batch size for training"
     )
-    parser.add_argument(
-        "--batch_size",
-        type=int,
-        default=64,
-        help="batch size for training (default: 32)",
-    )
-    parser.add_argument(
-        "--lr", type=float, default=1e-4, help="learning rate (default: 1e-3)"
-    )
-    parser.add_argument(
-        "--weight_decay", type=float, default=5e-2, help="weight decay (default: 1e-2)"
-    )
+    parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
+    parser.add_argument("--weight_decay", type=float, default=5e-2, help="weight decay")
     parser.add_argument(
         "--optimizer", type=str, default="AdamW", help="optimizer (AdamW, SGD)"
     )
@@ -86,8 +78,8 @@ def main():
     parser.add_argument(
         "--datasets_dir",
         type=str,
-        default="/data/datasets/BigDownstream/mental-arithmetic/processed",
-        help="datasets_dir",
+        required=True,
+        help="Directory containing the preprocessed train, val and test datasets.",
     )
     parser.add_argument(
         "--num_of_classes", type=int, default=2, help="number of classes"
@@ -95,24 +87,30 @@ def main():
     parser.add_argument(
         "--model_dir",
         type=str,
-        default="/data/wjq/models_weights/Big/BigFaced",
-        help="model_dir",
+        required=True,
+        help="Output directory for model checkpoints and training results.",
     )
-    """############ Downstream dataset settings ############"""
-
     parser.add_argument("--num_workers", type=int, default=16, help="num_workers")
     parser.add_argument(
         "--label_smoothing", type=float, default=0.1, help="label_smoothing"
     )
     parser.add_argument(
-        "--multi_lr", type=bool, default=True, help="multi_lr"
-    )  # set different learning rates for different modules
-    parser.add_argument("--frozen", type=bool, default=False, help="frozen")
+        "--multi_lr",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Use different learning rates for different model modules.",
+    )
+    parser.add_argument(
+        "--frozen",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Freeze the pretrained backbone during fine-tuning.",
+    )
     parser.add_argument(
         "--use_pretrained_weights",
-        type=bool,
+        action=argparse.BooleanOptionalAction,
         default=True,
-        help="use_pretrained_weights",
+        help="Initialise the model using pretrained CBraMod weights.",
     )
     parser.add_argument(
         "--foundation_dir",
