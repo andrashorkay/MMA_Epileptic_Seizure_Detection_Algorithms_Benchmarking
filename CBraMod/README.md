@@ -800,7 +800,7 @@ The downloaded checkpoint paths can be supplied directly to the inference script
 
 ## 9. Licence and Citation
 
-This implementation is based on the original CBraMod repository. The original licence is retained in [LICENSE](LICENSE). Users of this implementation should also comply with the licences and access conditions of the datasets used in the experiments. When using CBraMod, please cite the original publication:
+This implementation is based on the original [CBraMod repository](https://github.com/wjq-learning/CBraMod). The original source code is distributed under the MIT licence, which is retained in [LICENSE](LICENSE). The pretrained backbone is distributed under the Apache 2.0 licence, retained in [pretrained_weights/LICENSE](pretrained_weights/LICENSE). The fine-tuned checkpoints are derived from this backbone and were trained on the CHB-MIT dataset, distributed under the [Open Data Commons Attribution Licence v1.0](https://opendatacommons.org/licenses/by/1-0/). Users of this implementation should also comply with the licences and access conditions of the datasets used in the experiments. When using CBraMod, please cite the original publication:
 
 ```bibtex
 @inproceedings{wang2025cbramod,

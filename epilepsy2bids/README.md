@@ -14,7 +14,7 @@ Currently, the following datasets are supported:
 
 - [PhysioNet CHB-MIT Scalp EEG Database v1.0.0](https://doi.org/10.13026/C2K01R)
 - [KULeuven SeizeIT1](https://doi.org/10.48804/P5Q0OJ)
-- [Siena Scalp EEG Database v1.0.0](https://doi.org/10.13026/s309-a395)
+- [Siena Scalp EEG Database v1.0.0](https://doi.org/10.13026/5d4a-j060)
 - [TUH EEG Seizure Corpus](https://isip.piconepress.com/projects/nedc/html/tuh_eeg/)
 - [Helsinki Neonatal EEG Seizure Dataset](https://doi.org/10.5281/zenodo.4940267) — added as part of this project.
 
