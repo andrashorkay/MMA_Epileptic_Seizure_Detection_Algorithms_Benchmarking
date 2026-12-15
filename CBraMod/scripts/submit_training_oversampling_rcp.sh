@@ -32,7 +32,7 @@ runai submit cbramod-oversampling \
         cd $PROJECT_DIR
         mkdir -p $EXPERIMENT_DIR
 
-        python -u finetune_main_oversampling_rcp.py \
+        python -u -m finetuning.finetune_main_oversampling_rcp \
             --downstream_dataset CHB-MIT \
             --datasets_dir $DATASET_DIR \
             --model_dir $EXPERIMENT_DIR \

@@ -19,7 +19,7 @@ from datasets import (
     tuab_dataset,
     tuev_dataset,
 )
-from finetune_trainer_rcp import Trainer
+from finetuning.finetune_trainer_rcp import Trainer
 from models import (
     model_for_bciciv2a,
     model_for_chb,
@@ -38,18 +38,18 @@ from models import (
 
 
 def main():
+    """Configure and fine-tune CBraMod using the adapted training pipeline."""
     parser = argparse.ArgumentParser(
         description="CBraMod fine-tuning for downstream EEG tasks.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+
+    # General training hyperparameters
     parser.add_argument("--seed", type=int, default=3407, help="random seed")
     parser.add_argument("--cuda", type=int, default=1, help="cuda number")
     parser.add_argument("--epochs", type=int, default=50, help="number of epochs")
     parser.add_argument(
-        "--batch_size",
-        type=int,
-        default=64,
-        help="batch size for training",
+        "--batch_size", type=int, default=64, help="batch size for training"
     )
     parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
     parser.add_argument("--weight_decay", type=float, default=5e-2, help="weight decay")
@@ -78,6 +78,8 @@ def main():
         help="[FACED, SEED-V, PhysioNet-MI, SHU-MI, ISRUC, CHB-MIT, BCIC2020-3, Mumtaz2016, "
         "SEED-VIG, MentalArithmetic, TUEV, TUAB, BCIC-IV-2a]",
     )
+
+    # Require explicit dataset and output paths to avoid machine-specific defaults
     parser.add_argument(
         "--datasets_dir",
         type=str,
@@ -94,10 +96,14 @@ def main():
         help="Output directory for model checkpoints and training results.",
     )
 
+    # Additional data loading and fine-tuning settings
     parser.add_argument("--num_workers", type=int, default=16, help="num_workers")
     parser.add_argument(
         "--label_smoothing", type=float, default=0.1, help="label_smoothing"
     )
+
+    # Use BooleanOptionalAction to allow explicit activation and deactivation
+    # of boolean options through the command line
     parser.add_argument(
         "--multi_lr",
         action=argparse.BooleanOptionalAction,
@@ -128,9 +134,13 @@ def main():
     params = parser.parse_args()
     print(params)
 
+    # Initialise random seeds and select the requested GPU
     setup_seed(params.seed)
     torch.cuda.set_device(params.cuda)
     print("The downstream dataset is {}".format(params.downstream_dataset))
+
+    # Initialise the dataset-specific data loader and model,
+    # then select the corresponding training procedure
     if params.downstream_dataset == "FACED":
         load_dataset = faced_dataset.LoadDataset(params)
         data_loader = load_dataset.get_data_loader()
@@ -162,6 +172,9 @@ def main():
         t = Trainer(params, data_loader, model)
         t.train_for_multiclass()
     elif params.downstream_dataset == "CHB-MIT":
+        # Baseline seizure detection experiment (Run 01).
+        # Use the adapted SzCORE preprocessing and patient-independent
+        # partitions without oversampling or temporal augmentation.
         load_dataset = chb_dataset.LoadDataset(params)
         data_loader = load_dataset.get_data_loader()
         model = model_for_chb.Model(params)
@@ -213,10 +226,13 @@ def main():
 
 
 def setup_seed(seed):
+    """Set random seeds to improve experimental reproducibility."""
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
     np.random.seed(seed)
     random.seed(seed)
+
+    # Prefer deterministic cuDNN algorithms where available
     torch.backends.cudnn.deterministic = True
 
 

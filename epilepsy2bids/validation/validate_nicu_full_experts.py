@@ -14,9 +14,11 @@ ROOT = Path("../data/raw/nicu")
 BIDS_ROOT = Path("../data/bids")
 REFERENCE = BIDS_ROOT / "nicu_A_full"
 
+# Use the previously converted expert A dataset as the EEG and metadata reference
 EXPERTS = ["B", "C"]
 N_SUBJECTS = 79
 FS = 256
+# Compare EEG samples in five-minute chunks to limit memory consumption
 CHUNK_SIZE = 300 * FS
 
 results = []
@@ -40,11 +42,9 @@ def getFiles(outDir, subject):
 
 
 # Load expert A participant metadata for comparison
+# Preserve missing-value identifiers and the original metadata representation
 referenceParticipants = pd.read_csv(
-    REFERENCE / "participants.tsv",
-    sep="\t",
-    dtype=str,
-    keep_default_na=False,
+    REFERENCE / "participants.tsv", sep="\t", dtype=str, keep_default_na=False
 )
 
 assert len(referenceParticipants) == N_SUBJECTS
@@ -55,28 +55,25 @@ for expert in EXPERTS:
     print(f"Converting NICU dataset - Expert {expert}")
     print(f"{'=' * 50}")
 
+    # Preserve each expert's annotations in a separate BIDS dataset
     outDir = BIDS_ROOT / f"nicu_{expert}_full"
 
     # 1. Convert all 79 recordings
-    convert(
-        root=ROOT,
-        outDir=outDir,
-        expert=expert,
-    )
+    convert(root=ROOT, outDir=outDir, expert=expert)
 
     print(f"\nPASS: Expert {expert} conversion completed.")
 
     # 2. Validate participant metadata
     participants = pd.read_csv(
-        outDir / "participants.tsv",
-        sep="\t",
-        dtype=str,
-        keep_default_na=False,
+        outDir / "participants.tsv", sep="\t", dtype=str, keep_default_na=False
     )
 
+    # Verify that all subjects are represented exactly once
     assert len(participants) == N_SUBJECTS
     assert participants["participant_id"].nunique() == N_SUBJECTS
 
+    # Participant metadata should remain identical across annotation experts,
+    # irrespective of the order in which the subjects are listed
     pd.testing.assert_frame_equal(
         referenceParticipants.sort_values("participant_id").reset_index(drop=True),
         participants.sort_values("participant_id").reset_index(drop=True),
@@ -98,6 +95,7 @@ for expert in EXPERTS:
 
         convertedEdf, eventsFile, jsonFile = getFiles(outDir, subject)
 
+        # Verify that all required recording files exist
         assert referenceEdf.exists()
         assert convertedEdf.exists()
         assert eventsFile.exists()
@@ -110,10 +108,12 @@ for expert in EXPERTS:
         assert metadata["AnnotationExpert"] == expert
 
         # 5. Validate EEG against expert A export
+        # Changing the annotation expert must not alter the EEG signals
         with (
             pyedflib.EdfReader(str(referenceEdf)) as ref,
             pyedflib.EdfReader(str(convertedEdf)) as edf,
         ):
+            # Verify the expected number and ordering of standardised channels
             assert ref.signals_in_file == 19
             assert edf.signals_in_file == 19
 
@@ -122,6 +122,7 @@ for expert in EXPERTS:
             referenceFs = ref.getSampleFrequencies()
             convertedFs = edf.getSampleFrequencies()
 
+            # Verify identical sampling frequencies across all channels
             np.testing.assert_array_equal(referenceFs, convertedFs)
 
             assert np.all(convertedFs == FS)
@@ -129,13 +130,13 @@ for expert in EXPERTS:
             referenceSamples = ref.getNSamples()
             convertedSamples = edf.getNSamples()
 
-            np.testing.assert_array_equal(
-                referenceSamples,
-                convertedSamples,
-            )
+            # Verify that no samples have been added or removed
+            np.testing.assert_array_equal(referenceSamples, convertedSamples)
 
             duration = ref.getFileDuration()
 
+            # Ensure that the recording duration is unchanged and corresponds
+            # to a whole number of seconds for annotation comparison
             assert duration == edf.getFileDuration()
             assert abs(duration - round(duration)) < 1e-6
 
@@ -160,23 +161,19 @@ for expert in EXPERTS:
                 nSamples = int(referenceSamples[channel])
 
                 # Compare every digital sample in chunks
+                # Use digital rather than physical values to avoid introducing
+                # floating-point differences during signal conversion
                 for start in range(0, nSamples, CHUNK_SIZE):
                     n = min(CHUNK_SIZE, nSamples - start)
-
                     referenceData = ref.readSignal(
-                        channel,
-                        start=start,
-                        n=n,
-                        digital=True,
+                        channel, start=start, n=n, digital=True
                     )
-
                     convertedData = edf.readSignal(
-                        channel,
-                        start=start,
-                        n=n,
-                        digital=True,
+                        channel, start=start, n=n, digital=True
                     )
 
+                    # Require exact sample equality rather than approximate
+                    # numerical agreement between the exported signals
                     np.testing.assert_array_equal(
                         referenceData,
                         convertedData,
@@ -186,6 +183,8 @@ for expert in EXPERTS:
                     )
 
         # 6. Validate seizure annotations
+        # Extract the original annotations over the recording duration,
+        # excluding any padding beyond the end of the recording
         labels = labelTable[str(i)].iloc[:duration]
 
         assert len(labels) == duration
@@ -193,11 +192,12 @@ for expert in EXPERTS:
         assert labels.isin([0, 1]).all()
 
         originalMask = labels.to_numpy(dtype=np.int8)
-
         annotations = Annotations.loadTsv(str(eventsFile))
 
+        # Reconstruct the exported seizure mask at the original one-second resolution
         convertedMask = annotations.getMask(fs=1)
 
+        # Verify exact preservation of seizure timing and duration
         np.testing.assert_array_equal(
             originalMask,
             convertedMask,
@@ -205,6 +205,8 @@ for expert in EXPERTS:
         )
 
         # Count seizure events independently
+        # Padding with zeros ensures that seizures beginning at the first
+        # second or continuing until the recording ends are handled correctly
         expectedEvents = int(np.sum(np.diff(np.r_[0, originalMask, 0]) == 1))
 
         nSeizures = len(annotations.getEvents())
@@ -212,9 +214,11 @@ for expert in EXPERTS:
 
         assert nSeizures == expectedEvents
 
+        # Accumulate dataset-level seizure statistics for the selected expert
         totalSeizures += nSeizures
         totalSeizureSeconds += nSeizureSeconds
 
+        # Record the validation outcome and seizure statistics for each subject
         results.append(
             {
                 "subject": f"sub-{subject}",
@@ -240,6 +244,7 @@ for expert in EXPERTS:
 
 
 # 7. Save validation summary
+# Produce a subject-level validation record for both annotation experts
 summary = pd.DataFrame(results)
 
 summaryFile = BIDS_ROOT / "nicu_BC_validation_summary.csv"

@@ -6,7 +6,9 @@ import pickle
 import numpy as np
 from tqdm import tqdm
 
-# dump chb23 and chb24 to test, ch21 and ch22 to val, and the rest to train
+# dump chb23 and chb24 to test, ch21 and chb22 to val, and the rest to train
+# Retain the original CBraMod partitions for the reproduction experiment.
+# Note that chb01 and chb21 correspond to the same patient.
 test_pats = ["chb23", "chb24"]
 val_pats = ["chb21", "chb22"]
 train_pats = [
@@ -31,6 +33,7 @@ train_pats = [
     "chb19",
     "chb20",
 ]
+# Original CBraMod bipolar montage and channel ordering
 channels = [
     "FP1-F7",
     "F7-T7",
@@ -53,12 +56,14 @@ SAMPLING_RATE = 256
 
 
 def sub_to_segments(root, folder, out_folder):
+    """Segment recordings using the original CBraMod preprocessing methodology."""
     print(f"Processing {folder}...")
     # each recording
     for f in tqdm(os.listdir(os.path.join(root, folder))):
         print(f"Processing {folder}/{f}...")
         record = pickle.load(open(os.path.join(root, folder, f), "rb"))
         signal = []
+        # Extract the required bipolar channels in the expected model input order
         for channel in channels:
             if channel in record:
                 signal.append(record[channel])
@@ -66,6 +71,7 @@ def sub_to_segments(root, folder, out_folder):
                 raise ValueError(f"Channel {channel} not found in record {record}")
         signal = np.array(signal)
 
+        # Seizure boundaries are expressed as sample indices
         if "times" in record["metadata"]:
             seizure_times = record["metadata"]["times"]
         else:
@@ -78,6 +84,10 @@ def sub_to_segments(root, folder, out_folder):
                 # judge whether the segment contains seizures
                 label = 0
 
+                # Retain the original boundary-based labelling criterion.
+                # A window is positive if a seizure onset or offset lies
+                # strictly within its boundaries. This can miss windows
+                # that are entirely contained within a seizure.
                 for seizure_time in seizure_times:
                     if (
                         i < seizure_time[0] < i + 10 * SAMPLING_RATE
@@ -95,6 +105,10 @@ def sub_to_segments(root, folder, out_folder):
                     ),
                 )
 
+        # Original temporal augmentation: generate additional seizure windows
+        # with a 5-second stride, starting one second before seizure onset.
+        # Unlike our adapted augmentation experiment, this procedure is
+        # applied to all dataset partitions, including validation and test.
         for idx, seizure_time in enumerate(seizure_times):
             for i in range(
                 max(0, seizure_time[0] - SAMPLING_RATE),
@@ -102,6 +116,8 @@ def sub_to_segments(root, folder, out_folder):
                 5 * SAMPLING_RATE,
             ):
                 segment = signal[:, i : i + 10 * SAMPLING_RATE]
+                # Retain the original unconditional positive labelling
+                # without checking window length or actual seizure overlap
                 label = 1
                 # save the segment
                 pickle.dump(
@@ -120,6 +136,7 @@ if __name__ == "__main__":
         description="Original CBraMod preprocessing: segmentation."
     )
 
+    # Explicit input and output paths replace the original hard-coded directories
     parser.add_argument("--input-root", required=True)
     parser.add_argument("--output-root", required=True)
     args = parser.parse_args()

@@ -12,16 +12,19 @@ import pyedflib.highlevel as hl
 def compressed_pickle(title, data):
     # with bz2.BZ2File(title + '.pbz2', 'w') as f:
     #     cPickle.dump(data, f)
+    # The original function name is retained, although compression is disabled
     pickle.dump(data, open(title, "wb"))
 
 
 # Process metadata
 def process_metadata(summary, filename):
+    """Extract seizure annotations for a recording from the CHB-MIT summary file."""
     f = open(summary, "r")
 
     metadata = {}
     lines = f.readlines()
     times = []
+    # Locate the summary entry corresponding to the requested EDF recording
     for i in range(len(lines)):
         line = lines[i].split()
         if len(line) == 3 and line[2] == filename:
@@ -43,6 +46,8 @@ def process_metadata(summary, filename):
                         l = lines[j].split()
                         # print(l)
 
+                        # Convert annotation times in seconds to sample indices
+                        # at 256 Hz, retaining the original one-sample offset
                         if l[0] == "Seizure" and "Start" in l:
                             start = int(l[-2]) * 256 - 1  # Index of start time
                             end = (
@@ -60,12 +65,14 @@ def process_metadata(summary, filename):
 
 # Keep some channels from a .edf and ignore the others
 def drop_channels(edf_source, edf_target=None, to_keep=None, to_drop=None):
+    """Read selected EDF channels into a dictionary of physical signal values."""
     signals, signal_headers, header = hl.read_edf(
         edf_source, ch_nrs=to_keep, digital=False
     )
     clean_file = {}
     for signal, header in zip(signals, signal_headers):
         channel = header.get("label")
+        # Distinguish repeated channel labels using the original suffix
         if channel in clean_file.keys():
             channel = channel + "-2"
         clean_file[channel] = signal
@@ -75,6 +82,7 @@ def drop_channels(edf_source, edf_target=None, to_keep=None, to_drop=None):
 # At first, it permuted the channels of a edf signal
 # Now, only keeps valid channels and compress+save into pkl
 def move_channels(clean_dict, channels, target):
+    """Standardise the recording channels against the selected reference montage."""
     # Keep only valid channels
     keys_to_delete = []
     for key in clean_dict:
@@ -90,6 +98,8 @@ def move_channels(clean_dict, channels, target):
             size = len(clean_dict.get(item))
             break
 
+    # Replace missing reference channels with zero-valued signals
+    # of the same length as the recording
     for k in channels.keys():
         if k not in clean_dict.keys():
             clean_dict[k] = np.zeros(size, dtype=float)
@@ -99,6 +109,7 @@ def move_channels(clean_dict, channels, target):
 
 # Process edf files of a pacient from start number to end number
 def process_files(pacient, valid_channels, channels, start, end):
+    """Process a range of recordings using the case-specific reference channels."""
     for num in range(start, end + 1):
         to_keep = []
 
@@ -118,12 +129,13 @@ def process_files(pacient, valid_channels, channels, start, end):
                 n = n + 1
 
         except OSError:
-            print("****************************************")
+            print("**********************************")
             print("WARNING - Do not worry")
             print("File", filename, "does not exist.\nProcessing next file.")
-            print("****************************************")
+            print("**********************************")
             continue
 
+        # Read only the channels matching the reference montage
         if len(to_keep) > 0:
             try:
                 print(
@@ -141,12 +153,13 @@ def process_files(pacient, valid_channels, channels, start, end):
                 )
                 print("Processing file ", filename)
             except AssertionError:
-                print("****************************************")
+                print("**********************************")
                 print("WARNING - Do not worry")
                 print("File", filename, "does not exist.\nProcessing next file.")
-                print("****************************************")
+                print("**********************************")
                 continue
 
+        # Attach the original seizure annotations and reference channel labels
         metadata = process_metadata(
             "{path}/chb{p}/chb{p}-summary.txt".format(path=signals_path, p=pacient),
             "chb{p}_{n}.edf".format(p=pacient, n=num),
@@ -160,6 +173,7 @@ def process_files(pacient, valid_channels, channels, start, end):
 
 
 def start_process(pacient, num, start, end, sum_ind):
+    """Establish a case-specific reference montage and process its recordings."""
     # Summary file
     f = open(
         "{path}/chb{p}/chb{p}-summary.txt".format(path=signals_path, p=pacient), "r"
@@ -178,9 +192,11 @@ def start_process(pacient, num, start, end, sum_ind):
         if len(line) == 0:
             continue
 
+        # Track changes in the channel configuration within the summary file
         if line[0] == "Channels" and line[1] == "changed:":
             summary_index += 1
 
+        # Extract valid channels from the selected reference configuration
         if (
             line[0] == "Channel"
             and summary_index == sum_ind
@@ -238,6 +254,10 @@ end = 28  # Number of last file to process
 
 
 # FULL DATA PROCESS
+# Retain the original case-specific preprocessing parameters for reproduction.
+# Each tuple contains the case identifier, reference recording number,
+# first and last recording numbers to process, and reference montage index.
+# Cases 12, 13 and 17 are absent from the original parameter list.
 parameters = [
     ("01", "01", 2, 46, 0),
     ("02", "01", 2, 35, 0),
@@ -268,6 +288,7 @@ parameters = [
 
 
 def initialise_worker(input_root, output_root):
+    """Initialise the input and output paths in each worker process."""
     global signals_path, clean_path
     signals_path = input_root
     clean_path = output_root
@@ -277,10 +298,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Original CBraMod preprocessing: channel cleaning."
     )
+    # Explicit command-line paths replace the original hard-coded directories
     parser.add_argument("--input-root", required=True)
     parser.add_argument("--output-root", required=True)
     args = parser.parse_args()
     os.makedirs(args.output_root, exist_ok=True)
+    # Initialise the paths independently in each worker to support
+    # multiprocessing without relying on inherited global variables
     with mp.Pool(
         4, initializer=initialise_worker, initargs=(args.input_root, args.output_root)
     ) as pool:

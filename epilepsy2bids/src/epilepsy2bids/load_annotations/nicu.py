@@ -8,6 +8,7 @@ import pyedflib
 from ..annotations import Annotation, Annotations, EventType, SeizureType
 
 
+# Preserve the annotations of each expert independently
 ANNOTATION_FILES = {
     "A": "annotations_2017_A_fixed.csv",
     "B": "annotations_2017_B.csv",
@@ -30,10 +31,12 @@ def _loadSeizures(edfFile: str, expert: str, duration: float) -> list[tuple]:
     seizures = []
 
     # Select annotation file and subject column
+    # Convert the subject identifier from the EDF filename to the CSV column name
     annotationFile = Path(edfFile).parent / ANNOTATION_FILES[expert]
     subject = str(int(Path(edfFile).stem[3:]))
 
     # Load one-second binary seizure annotations
+    # Restrict the annotations to the number of complete recording seconds
     labels = pd.read_csv(
         annotationFile,
         usecols=[subject],
@@ -48,6 +51,7 @@ def _loadSeizures(edfFile: str, expert: str, duration: float) -> list[tuple]:
         raise ValueError(f"Invalid seizure annotations for {edfFile}.")
 
     # Convert consecutive seizure seconds into start and end times
+    # The onset is inclusive and the end time is exclusive
     seizureStart = None
 
     for second, label in enumerate(labels):
@@ -96,10 +100,13 @@ def loadAnnotationsFromEdf(edfFile: str, expert: str = "A") -> Annotations:
     channels = "n/a"  # channel-specific annotations are not available
 
     # Populate dictionary
+    # Represent recordings without seizures by a background event
+    # covering the entire recording duration
     if len(seizures) == 0:
         seizureType = EventType.bckg
         seizures.append((0, duration))
 
+    # Convert seizure intervals into the standard epilepsy2bids annotation format
     annotations = Annotations()
     for seizure in seizures:
         annotations.events.append(

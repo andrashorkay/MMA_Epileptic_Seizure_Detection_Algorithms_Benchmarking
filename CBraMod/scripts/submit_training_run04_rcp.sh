@@ -37,7 +37,7 @@ runai submit cbramod-run04-training \
         test ! -e $EXPERIMENT_DIR/training.log
         
         echo Starting Run 04 original CBraMod reproduction
-        python -u finetune_main_run04.py \
+        python -u -m finetuning.finetune_main_run04 \
             --downstream_dataset CHB-MIT \
             --datasets_dir $DATA_DIR \
             --model_dir $EXPERIMENT_DIR \
