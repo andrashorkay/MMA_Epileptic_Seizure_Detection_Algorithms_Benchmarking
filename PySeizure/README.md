@@ -127,16 +127,18 @@ Window ROC AUC (raw probabilities):
 ## 5. Scripts
 
 | File                           | Role                                                               |
-| ------------------------------ | ------------------------------------------------------------------ |
-| `scripts/chbmit_pipeline.py` | PySeizure configuration; stages extract / split / train            |
-| `scripts/submit_rcp.sh`      | submits a stage as a `runai` job                                 |
-| `scripts/run_extract.sh`     | runs a stage inside the container (also szcore, rescore, gpucheck) |
-| `scripts/szcore_predict.py`  | SzCORE EDF → events TSV with the trained models                   |
-| `scripts/szcore_evaluate.py` | `szcore-evaluation` with szcore-rcp's parameters                 |
-| `scripts/szcore_rescore.py`  | scores each model and vote, raw and post-processed                 |
-| `scripts/npz_metrics.py`     | CHB-MIT test metrics, in both definitions                          |
-| `scripts/szcore_compare.py`  | one CSV of every model × output × SzCORE dataset                 |
-| `scripts/paper_table.py`     | paper-definition metrics on CHB-MIT and SzCORE                     |
+| File                            | Role                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| `scripts/chbmit_pipeline.py`  | PySeizure configuration; stages extract / split / train                            |
+| `scripts/download_weights.py` | Download the pretrained weights (hosted as a GitHub release) as a zip file, 101 MB |
+| `scripts/submit_rcp.sh`       | submits a stage as a `runai` job                                                 |
+| `scripts/run_extract.sh`      | runs a stage inside the container (also szcore, rescore, gpucheck)                 |
+| `scripts/szcore_predict.py`   | SzCORE EDF → events TSV with the trained models                                   |
+| `scripts/szcore_evaluate.py`  | `szcore-evaluation` with szcore-rcp's parameters                                 |
+| `scripts/szcore_rescore.py`   | scores each model and vote, raw and post-processed                                 |
+| `scripts/npz_metrics.py`      | CHB-MIT test metrics, in both definitions                                          |
+| `scripts/szcore_compare.py`   | one CSV of every model × output × SzCORE dataset                                 |
+| `scripts/paper_table.py`      | paper-definition metrics on CHB-MIT and SzCORE                                     |
 
 ## 6. How to reproduce
 
@@ -185,6 +187,13 @@ for m in EEGNET CONV_LSTM CONV_TRANSFORMER; do RAW=1 GPU=1 MODELS=$m bash script
 ```
 
 If a raw job stops before its log shows `Fit normaliser`, delete `$RUN/db_raw/` before resubmitting. Each model writes its test predictions to `$RUN/output/predictions/<MODEL>_chbmit.npz`.
+
+### Model weights
+
+Here, we provide a download script to get our pretrained weights (hosted as a GitHub release: PySeizure weights v1).
+Run the following from the `PySeizure` folder: `python scripts/download_weights.py`
+
+They are saved to `weights/`.
 
 ### 6.4 SzCORE
 
