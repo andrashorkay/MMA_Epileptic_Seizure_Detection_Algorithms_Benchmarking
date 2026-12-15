@@ -126,7 +126,6 @@ Window ROC AUC (raw probabilities):
 
 ## 5. Scripts
 
-| File                           | Role                                                               |
 | File                            | Role                                                                               |
 | ------------------------------- | ---------------------------------------------------------------------------------- |
 | `scripts/chbmit_pipeline.py`  | PySeizure configuration; stages extract / split / train                            |
@@ -142,7 +141,7 @@ Window ROC AUC (raw probabilities):
 
 ## 6. How to reproduce
 
-From the repository root, with `runai` (CLI v1) and Docker, inside the EPFL network. Results go to `/mnt/course-cs-433/rcp-caas-cs-433-g02/scratch-g02/pyseizure/$RUN`, logs to `$RUN/logs/`. A job stopped by the 12 h limit resumes when the same command is submitted again.
+From the `PySeizure` folder (`cd PySeizure` from the repository root), with `runai` (CLI v1) and Docker, inside the EPFL network. Results go to `/mnt/course-cs-433/rcp-caas-cs-433-g02/scratch-g02/pyseizure/$RUN`, logs to `$RUN/logs/`. A job stopped by the 12 h limit resumes when the same command is submitted again.
 
 ### 6.1 Image
 
@@ -220,7 +219,7 @@ The szcore stage writes and scores only one output, the mean vote of 7 with post
 for d in siena tuh seizeit dianalund; do bash scripts/submit_rcp.sh rescore $d; done
 ```
 
-### 6.5 Tables (locally)
+### 6.5 Tables (locally, from the `PySeizure` folder)
 
 Copy `$R/output/predictions/*.npz` to `results/chbmit/predictions/`, and for each dataset `$R/szcore/<ds>/default/<ds>.json` and `rescore/{summary,paper}_<ds>.*` to `results/szcore/<ds>/` (same layout). Then:
 
