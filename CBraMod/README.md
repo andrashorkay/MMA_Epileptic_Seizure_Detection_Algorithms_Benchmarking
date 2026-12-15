@@ -75,6 +75,19 @@ CBraMod/
 
 All commands in the following sections should be executed from the `CBraMod/` directory, unless stated otherwise.
 
+#### RCP Account Configuration
+
+The RCP submission scripts require account-specific parameters to be defined as environment variables before submitting jobs:
+
+```bash
+export RCP_PROJECT="your-project-name"
+export RCP_UID="your-numerical-user-id"
+export RCP_GID="your-numerical-group-id"
+export RCP_SUPPLEMENTAL_GROUPS="group1,group2,group3"
+```
+
+These values must correspond to the user's RCP account and authorised project. The scripts retain the directory paths, persistent volume claims, container image and computational resource configurations used in the original experiments. The paths and volume claims may need to be adapted to the user's environment.
+
 ### 2.2 Pretrained Weights
 
 The original pretrained CBraMod checkpoint is available from [Hugging Face](https://huggingface.co/weighting666/CBraMod) and is included in this repository for convenience under the Apache 2.0 licence.
@@ -282,7 +295,7 @@ The shell scripts used for the RCP experiments are provided in `scripts/`:
 | `submit_augmentation_rcp.sh` | Generation of additional seizure windows |
 | `submit_training_augmented_rcp.sh` | Run 03 fine-tuning |
 
-These scripts contain the environment-specific paths and experimental settings used for the original executions. The paths must be adapted when running on a different computing infrastructure.
+Before submitting jobs, the RCP account variables must be configured as described in [Section 2.1](#21-environment-and-dependencies). These scripts retain the environment-specific paths and experimental settings used for the original executions. The paths and persistent volume claims must be adapted when running on a different computing infrastructure.
 
 The adapted training implementation supports resuming interrupted training from saved training checkpoints, including the model, optimiser and scheduler states.
 

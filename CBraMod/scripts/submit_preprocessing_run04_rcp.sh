@@ -7,7 +7,7 @@ DATA_DIR="/mnt/course-cs-433/scratch-g02/cbramod/run04_reproduction"
 RAW_DIR="/mnt/course-cs-433/shared-ro/szcore/raw/physionet.org/files/chbmit/1.0.0"
 
 runai submit cbramod-run04-preprocessing \
-    --project course-cs-433-horkay \
+    --project "${RCP_PROJECT:?Set RCP_PROJECT}" \
     --interactive \
     --gpu 0 \
     --cpu 4 \
@@ -15,9 +15,9 @@ runai submit cbramod-run04-preprocessing \
     --memory 16G \
     --memory-limit 32G \
     --image pytorch/pytorch:2.4.1-cuda12.4-cudnn9-devel \
-    --run-as-uid 243269 \
-    --run-as-gid 30257 \
-    --supplemental-groups 90077,90178,90230,90279 \
+    --run-as-uid "${RCP_UID:?Set RCP_UID}" \
+    --run-as-gid "${RCP_GID:?Set RCP_GID}" \
+    --supplemental-groups "${RCP_SUPPLEMENTAL_GROUPS:?Set RCP_SUPPLEMENTAL_GROUPS}" \
     --existing-pvc claimname=home,path=/mnt/home \
     --existing-pvc claimname=course-cs-433-scratch-g02,path=/mnt/course-cs-433/scratch-g02 \
     --existing-pvc claimname=course-cs-433-shared-ro,path=/mnt/course-cs-433/shared-ro \
