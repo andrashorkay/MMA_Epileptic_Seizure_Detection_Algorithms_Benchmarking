@@ -19,7 +19,7 @@ from datasets import (
     tuab_dataset,
     tuev_dataset,
 )
-from finetune_trainer_rcp import Trainer
+from finetuning.finetune_trainer_rcp import Trainer
 from models import (
     model_for_bciciv2a,
     model_for_chb,
@@ -38,10 +38,13 @@ from models import (
 
 
 def main():
+    """Fine-tune CBraMod using weighted oversampling for CHB-MIT training."""
     parser = argparse.ArgumentParser(
         description="CBraMod fine-tuning for downstream EEG tasks.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+
+    # General training hyperparameters
     parser.add_argument("--seed", type=int, default=3407, help="random seed")
     parser.add_argument("--cuda", type=int, default=1, help="cuda number")
     parser.add_argument("--epochs", type=int, default=50, help="number of epochs")
@@ -75,6 +78,7 @@ def main():
         help="[FACED, SEED-V, PhysioNet-MI, SHU-MI, ISRUC, CHB-MIT, BCIC2020-3, Mumtaz2016, "
         "SEED-VIG, MentalArithmetic, TUEV, TUAB, BCIC-IV-2a]",
     )
+    # Require explicit dataset and output paths to avoid machine-specific defaults
     parser.add_argument(
         "--datasets_dir",
         type=str,
@@ -90,10 +94,13 @@ def main():
         required=True,
         help="Output directory for model checkpoints and training results.",
     )
+    # Additional data loading and fine-tuning settings
     parser.add_argument("--num_workers", type=int, default=16, help="num_workers")
     parser.add_argument(
         "--label_smoothing", type=float, default=0.1, help="label_smoothing"
     )
+    # Support explicit activation and deactivation of boolean options
+    # through command-line arguments
     parser.add_argument(
         "--multi_lr",
         action=argparse.BooleanOptionalAction,
@@ -119,6 +126,9 @@ def main():
         help="foundation_dir",
     )
 
+    # Target proportion of seizure windows drawn during weighted sampling.
+    # The default of 0.05 corresponds to an expected positive fraction of 5%,
+    # rather than an exact proportion within every training batch.
     parser.add_argument(
         "--positive_fraction",
         type=float,
@@ -129,9 +139,12 @@ def main():
     params = parser.parse_args()
     print(params)
 
+    # Initialise random seeds and select the requested GPU
     setup_seed(params.seed)
     torch.cuda.set_device(params.cuda)
     print("The downstream dataset is {}".format(params.downstream_dataset))
+
+    # Select the dataset-specific loader, model and training procedure
     if params.downstream_dataset == "FACED":
         load_dataset = faced_dataset.LoadDataset(params)
         data_loader = load_dataset.get_data_loader()
@@ -163,8 +176,12 @@ def main():
         t = Trainer(params, data_loader, model)
         t.train_for_multiclass()
     elif params.downstream_dataset == "CHB-MIT":
+        # Weighted oversampling experiment (Run 02).
+        # Increase the sampling probability of seizure windows during training
+        # while preserving the original dataset and validation/test distributions.
         load_dataset = chb_dataset_oversampling.LoadDataset(params)
         data_loader = load_dataset.get_data_loader()
+        # Retain the same model architecture and trainer as the adapted baseline
         model = model_for_chb.Model(params)
         t = Trainer(params, data_loader, model)
         t.train_for_binaryclass()
@@ -214,10 +231,13 @@ def main():
 
 
 def setup_seed(seed):
+    """Set random seeds to improve experimental reproducibility."""
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
     np.random.seed(seed)
     random.seed(seed)
+
+    # Prefer deterministic cuDNN algorithms where available
     torch.backends.cudnn.deterministic = True
 
 

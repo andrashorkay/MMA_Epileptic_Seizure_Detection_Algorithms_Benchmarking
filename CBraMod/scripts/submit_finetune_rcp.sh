@@ -43,7 +43,7 @@ runai submit cbramod-finetune \
 
         echo Starting Run 01 baseline training
 
-        python -u finetune_main_rcp.py \
+        python -u -m finetuning.finetune_main_rcp \
             --downstream_dataset CHB-MIT \
             --datasets_dir $DATA_DIR \
             --foundation_dir pretrained_weights/pretrained_weights.pth \

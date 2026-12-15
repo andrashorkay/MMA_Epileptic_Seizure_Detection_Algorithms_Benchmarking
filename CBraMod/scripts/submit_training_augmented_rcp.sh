@@ -31,7 +31,7 @@ runai submit cbramod-augmented-v2 \
         cd $PROJECT_DIR
         mkdir -p $EXPERIMENT_DIR
 
-        python -u finetune_main_augmented_rcp.py \
+        python -u -m finetuning.finetune_main_augmented_rcp \
             --downstream_dataset CHB-MIT \
             --datasets_dir $DATASET_DIR \
             --augmentation_dir $AUGMENTATION_DIR \
