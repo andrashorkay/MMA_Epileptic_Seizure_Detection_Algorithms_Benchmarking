@@ -340,7 +340,7 @@ All four fine-tuned models (run01, run02, run03 and run04) are evaluated on the 
 ```bash
 python -m scripts.inference_szcore_dataset \
     --dataset-dir data/szcore/siena \
-    --weights /path/to/finetuned_checkpoint.pth \
+    --weights weights/cbramod_run01_baseline.pth \
     --output-dir results/chbmit_run01/cross_dataset/siena_predictions \
     --stride 1 \
     --batch-size 64 \
@@ -748,9 +748,42 @@ Selected aggregate figures are included in `figure/benchmarking/`. The complete 
 
 ## 8. Model Weights
 
-The original foundation model checkpoint is publicly available through the [CBraMod Hugging Face repository](https://huggingface.co/weighting666/CBraMod).
+### 8.1 Original Pretrained Backbone
 
-The four fine-tuned seizure detection models are generated using the training procedures described in Section 4. Fine-tuned checkpoints are not included directly in the Git repository because of their file sizes. For inference, use the complete fine-tuned model checkpoint corresponding to the highest validation ROC-AUC for the selected experiment. The original foundation model checkpoint alone is not sufficient to reproduce the reported seizure detection results without fine-tuning.
+The original foundation model checkpoint is publicly available through the [CBraMod Hugging Face repository](https://huggingface.co/weighting666/CBraMod) and is included in this repository at `pretrained_weights/pretrained_weights.pth` under the Apache 2.0 licence.
+
+The original foundation model checkpoint alone is not sufficient to reproduce the reported seizure detection results without fine-tuning.
+
+### 8.2 Fine-tuned Checkpoints
+
+The four fine-tuned checkpoints are available through the [CBraMod weights v1](https://github.com/andrashorkay/MMA_Epileptic_Seizure_Detection_Algorithms_Benchmarking/releases/tag/cbramod-weights-v1) GitHub Release, allowing inference and evaluation without repeating the training procedure.
+
+| Run | Training configuration | Selected epoch | Checkpoint |
+|---|---|---:|---|
+| 01 | Adapted SzCORE baseline | 19 | `cbramod_run01_baseline.pth` |
+| 02 | Weighted oversampling | 4 | `cbramod_run02_oversampling.pth` |
+| 03 | Temporal augmentation | 6 | `cbramod_run03_augmentation.pth` |
+| 04 | Original reproduction | 2 | `cbramod_run04_reproduction.pth` |
+
+All checkpoints were selected according to the validation ROC-AUC.
+
+The checkpoints can be downloaded manually from the release page or using the GitHub CLI. From the `CBraMod/` directory, run:
+
+```bash
+gh release download cbramod-weights-v1 \
+    --pattern "*.pth" \
+    --pattern "SHA256SUMS.txt" \
+    --pattern "LICENSE.txt" \
+    --dir weights
+```
+
+The integrity of the downloaded checkpoints can be verified using:
+
+```bash
+(cd weights && sha256sum -c SHA256SUMS.txt)
+```
+
+The downloaded checkpoint paths can be supplied directly to the inference scripts using the `--weights` argument, as described in Section 5. The checkpoints are intended for research and benchmarking and have not been validated for clinical use.
 
 ## 9. Licence and Citation
 
