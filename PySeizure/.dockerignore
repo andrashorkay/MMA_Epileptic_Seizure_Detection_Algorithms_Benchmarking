@@ -1,0 +1,12 @@
+.venv/
+data/
+output/
+*.pdf
+tests/
+docs/
+.git/
+__pycache__/
+*.pyc
+*.pyo
+szcore-rcp-main/
+final_szcore/
