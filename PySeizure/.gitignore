@@ -2,7 +2,7 @@
 data/
 __pycache__/
 output/
-/models/
+/models/    # contains the weights of the model: 7 bin files + 3 joblib files --> weight release at https://github.com/andrashorkay/MMA_Epileptic_Seizure_Detection_Algorithms_Benchmarking/releases/tag/pyseizure-weights-v1
 # not part of the submitted code
 szcore-rcp-main/
 final_szcore/
