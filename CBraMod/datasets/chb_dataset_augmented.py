@@ -80,13 +80,13 @@ class LoadDataset(object):
         # Retain the same validation and test partitions as the adapted baseline
         val_set = CustomDataset(self.datasets_dir, mode="val")
         test_set = CustomDataset(self.datasets_dir, mode="test")
-        # Expected partition sizes for Run 03, including 1895 additional
-        # seizure windows in the training partition
-        expected_sizes = (317401, 21094, 17224)
+        # Default partition sizes for Run 03, including 1895 augmented windows
+        # Allow alternative sizes for other datasets and functional testing
+        expected_sizes = getattr(self.params, "expected_sizes", (317401, 21094, 17224))
 
-        # Verify that the dataset matches the intended experimental configuration
+        # Verify partition sizes when an expected configuration is specified
         actual_sizes = (len(train_set), len(val_set), len(test_set))
-        if actual_sizes != expected_sizes:
+        if expected_sizes is not None and actual_sizes != expected_sizes:
             raise RuntimeError(
                 f"Unexpected dataset sizes: {actual_sizes}. Expected: {expected_sizes}."
             )
