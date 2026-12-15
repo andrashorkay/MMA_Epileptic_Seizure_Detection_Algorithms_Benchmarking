@@ -32,7 +32,6 @@ runai submit cbramod-finetune \
         set -e
         set -o pipefail
         umask 077
-
         cd $PROJECT_DIR
 
         test -d $DATA_DIR/train

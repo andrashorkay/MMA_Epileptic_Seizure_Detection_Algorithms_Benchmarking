@@ -35,10 +35,7 @@ def extract_training_metrics(results_dir):
         "tp",
     ]
 
-    df = pd.DataFrame(
-        re.findall(pattern, log),
-        columns=columns,
-    )
+    df = pd.DataFrame(re.findall(pattern, log), columns=columns)
 
     if df.empty:
         raise ValueError("No epoch metrics found in the log.")
@@ -49,7 +46,7 @@ def extract_training_metrics(results_dir):
     if df["epoch"].duplicated().any():
         raise ValueError("Duplicate epochs found in the log.")
 
-    # Additional metrics derived from the confusion matrix
+    # Additional metrics
     df["sensitivity"] = df["tp"] / (df["tp"] + df["fn"])
     df["specificity"] = df["tn"] / (df["tn"] + df["fp"])
     df["precision"] = df["tp"] / (df["tp"] + df["fp"])
@@ -62,7 +59,6 @@ def extract_training_metrics(results_dir):
     print(f"Extracted epochs: {len(df)}")
     print(f"Total epoch time: {df['time_minutes'].sum() / 60:.2f} hours")
     print(f"Metrics saved to: {output_path}")
-
     print("\nBest epoch according to validation ROC-AUC:")
     print(df.loc[df["roc_auc"].idxmax()].to_string())
 

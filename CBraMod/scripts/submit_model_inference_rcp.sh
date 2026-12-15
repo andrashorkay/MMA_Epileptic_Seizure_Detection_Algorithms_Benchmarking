@@ -99,14 +99,10 @@ runai submit "$JOB_NAME" \
         set -e
         set -o pipefail
         umask 077
-
         cd $PROJECT_DIR
-
         test -f $WEIGHTS
         test -d $DATASET_DIR
-
         mkdir -p $OUTPUT_DIR
-
         echo Starting inference
 
         python -u -m scripts.inference_szcore_dataset \

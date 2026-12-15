@@ -29,12 +29,9 @@ runai submit cbramod-run04-preprocessing \
         set -e
         set -o pipefail
         umask 077
-
         cd $PROJECT_DIR
-
         mkdir -p $EXPERIMENT_DIR
         mkdir -p $DATA_DIR
-
         test -d $RAW_DIR
 
         python -m pip show pyedflib

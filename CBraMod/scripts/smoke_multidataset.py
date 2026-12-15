@@ -16,40 +16,49 @@ from scripts.sliding_window_inference import sliding_window_inference
 
 
 def main(root, weights, datasets, device):
+    """
+    Verify CBraMod compatibility across SzCORE datasets.
+    """
     model = load_model(weights, device=device)
 
     for dataset in datasets:
         print(f"\n=== {dataset.upper()} ===")
+        # select the first EEG file in the dataset directory
         edf_path = next(iter(sorted((root / dataset).rglob("*_eeg.edf"))))
+        # locate the corresponding annotations
         events_path = edf_path.with_name(
             edf_path.name.replace("_eeg.edf", "_events.tsv")
         )
 
         print("Recording:", edf_path.name)
         if events_path.exists():
+            # Load seizure intervals from the events file
             seizures = load_seizures(events_path)
             print("Seizure intervals:", seizures)
 
         elif dataset == "dianalund":
+            # dianlund was missing annotations on the rcp.
             print("No reference annotations. Inference only.")
 
         else:
             raise FileNotFoundError(events_path)
 
         with pyedflib.EdfReader(str(edf_path)) as edf:
+            # Prepare EEG data for inference
             indices, labels, total_samples = prepare_edf_channels(edf, CHANNELS, FS)
 
             print("Recording duration:", total_samples / FS)
             print("Required input channels:", len(indices))
 
-            # Read only the first 30 seconds.
+            # Read only the first 30 seconds
             eeg = read_edf_bipolar(edf, indices, labels, CHANNELS, start=0, n=30 * FS)
 
-            # Verify individual training-window extraction.
+            # Verify individual training-window extraction
             window = read_edf_bipolar(
                 edf, indices, labels, CHANNELS, start=0, n=SAMPLES_PER_WINDOW
             )
 
+        # make sure the EEG data and training window have the expected shapes
         assert eeg.shape == (len(CHANNELS), 30 * FS)
         assert window.shape == (len(CHANNELS), SAMPLES_PER_WINDOW)
         np.testing.assert_array_equal(window, eeg[:, :SAMPLES_PER_WINDOW])
@@ -57,6 +66,7 @@ def main(root, weights, datasets, device):
         print("Converted EEG shape:", eeg.shape)
         print("Training window shape:", window.shape)
 
+        # Verify sliding-window inference on the first 30 seconds of EEG
         onsets, probabilities = sliding_window_inference(
             model, eeg, fs=FS, window_seconds=10, stride_seconds=10, batch_size=64
         )
@@ -72,6 +82,7 @@ def main(root, weights, datasets, device):
 
 
 if __name__ == "__main__":
+    # Parse command-line arguments
     parser = argparse.ArgumentParser(
         description="Verify CBraMod compatibility across SzCORE datasets."
     )

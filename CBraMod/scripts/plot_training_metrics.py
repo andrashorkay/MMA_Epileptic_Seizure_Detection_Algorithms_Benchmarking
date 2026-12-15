@@ -6,25 +6,25 @@ import pandas as pd
 
 
 def plot_training_metrics(results_dir):
+    """
+    Collective plotting of training metrics from a CBraMod training run.
+    Generates plots for training loss, validation metrics, sensitivity/specificity,
+    precision/F1-score, learning rate, and classification errors.
+    Saves the plots in the 'plots' subdirectory of the results directory.
+    """
     results_dir = Path(results_dir)
     df = pd.read_csv(results_dir / "training_metrics.csv")
 
     plots_dir = results_dir / "plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
-
+    # best epoch is the one with the highest ROC-AUC score (as in original CBraMod training script)
     best_epoch = df.loc[df["roc_auc"].idxmax(), "epoch"]
 
     def plot_metrics(columns, labels, ylabel, title, filename, ylim=None):
 
         fig, ax = plt.subplots(figsize=(10, 5))
-
         for column, label in zip(columns, labels):
-            ax.plot(
-                df["epoch"],
-                df[column],
-                label=label,
-                linewidth=1.5,
-            )
+            ax.plot(df["epoch"], df[column], label=label, linewidth=1.5)
 
         ax.axvline(
             best_epoch,
@@ -33,12 +33,10 @@ def plot_training_metrics(results_dir):
             alpha=0.6,
             label=f"Selected epoch ({best_epoch})",
         )
-
         ax.set_xlabel("Epoch")
         ax.set_ylabel(ylabel)
         ax.set_title(title)
         ax.set_xlim(df["epoch"].min(), df["epoch"].max())
-
         if ylim is not None:
             ax.set_ylim(ylim)
 
@@ -46,7 +44,6 @@ def plot_training_metrics(results_dir):
         ax.legend()
         fig.tight_layout()
         fig.savefig(plots_dir / f"{filename}.png", dpi=300, bbox_inches="tight")
-
         plt.close(fig)
 
     # Training loss
@@ -110,6 +107,7 @@ def plot_training_metrics(results_dir):
     print(f"Plots saved to: {plots_dir}")
 
 
+# Entry point for command-line execution
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("results_dir", type=Path)

@@ -14,6 +14,10 @@ METRICS = {
 
 
 def compare_runs(run_dirs, output_dir):
+    """
+    Compare multistride validation results across training runs relative
+    to their respective original baseline configurations.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
 
     stride_results = []
@@ -23,6 +27,9 @@ def compare_runs(run_dirs, output_dir):
     for run_dir in run_dirs:
         root = run_dir / "validation_multistride_fine"
         metrics = pd.read_csv(root / "dataset_metrics.csv")
+
+        # Identify the original non-overlapping baseline for each run:
+        # 10-second stride and classification threshold of 0.5
         baseline = metrics[
             (metrics["stride"] == 10)
             & (metrics["method"] == "baseline")
@@ -32,6 +39,9 @@ def compare_runs(run_dirs, output_dir):
         if len(baseline) != 1:
             raise ValueError(f"Invalid baseline for {run_dir.name}")
         baseline = baseline.iloc[0]
+
+        # Load the best validation configurations grouped by stride,
+        # aggregation method and stride-method combination
         for filename, collection in [
             ("best_per_stride.csv", stride_results),
             ("best_per_method.csv", method_results),
@@ -41,6 +51,8 @@ def compare_runs(run_dirs, output_dir):
 
             df["run"] = run_dir.name
 
+            # Calculate absolute changes relative to the same run's baseline,
+            # rather than comparing against a common baseline across runs
             for metric in METRICS:
                 df[f"baseline_{metric}"] = baseline[metric]
                 df[f"delta_{metric}"] = df[metric] - baseline[metric]
@@ -49,6 +61,7 @@ def compare_runs(run_dirs, output_dir):
 
         print(f"Loaded: {run_dir.name}")
 
+    # Consolidate validation results across all training runs
     stride_df = pd.concat(stride_results, ignore_index=True)
     method_df = pd.concat(method_results, ignore_index=True)
     stride_method_df = pd.concat(stride_method_results, ignore_index=True)
@@ -59,6 +72,8 @@ def compare_runs(run_dirs, output_dir):
     )
 
     # Compare changes relative to each run's original baseline.
+    # Each stride is represented by its best aggregation method and threshold,
+    # selected according to validation event F1 and false alarm rate.
     for metric, label in METRICS.items():
         fig, ax = plt.subplots(figsize=(8, 5))
 
@@ -71,6 +86,8 @@ def compare_runs(run_dirs, output_dir):
                 marker="o",
                 label=run.replace("chbmit_run", "Run "),
             )
+
+        # Zero indicates unchanged performance relative to the baseline
         ax.axhline(0, color="black", linestyle="--", linewidth=1)
         ax.set_xlabel("Sliding-window stride (s)")
         ax.set_ylabel(f"Change in {label}")
@@ -86,6 +103,7 @@ def compare_runs(run_dirs, output_dir):
         plt.close(fig)
 
     # Compare the best configuration for each aggregation method.
+    # The optimal stride and threshold may differ between methods and runs.
     methods = ["baseline", "last", "centre", "mean", "maximum"]
     pivot = method_df.pivot(
         index="method",
@@ -111,6 +129,7 @@ def compare_runs(run_dirs, output_dir):
     plt.close(fig)
     print("\n=== Best configurations per stride ===")
 
+    # Display both absolute performance metrics and changes from the baseline
     columns = [
         "run",
         "stride",

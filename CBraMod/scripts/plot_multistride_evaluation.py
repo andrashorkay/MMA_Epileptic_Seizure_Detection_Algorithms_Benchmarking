@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+# different methods for aggregating predictions across the stride window
 METHODS = {
     "baseline": "Baseline",
     "last": "Last second",
@@ -17,6 +18,7 @@ METHODS = {
 }
 
 
+# general purpose plotting function for multistride evaluation results
 def plot_multistride_evaluation(results_dir):
     results_dir = Path(results_dir)
     df = pd.read_csv(results_dir / "dataset_metrics.csv")

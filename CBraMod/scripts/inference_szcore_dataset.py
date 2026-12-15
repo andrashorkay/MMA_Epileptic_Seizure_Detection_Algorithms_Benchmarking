@@ -23,6 +23,8 @@ def get_expected_onsets(edf_path, stride_seconds):
         _, _, total_samples = prepare_edf_channels(edf, CHANNELS, FS)
     window_samples = WINDOW_SECONDS * FS
     stride_samples = stride_seconds * FS
+
+    # Generate the starting sample indices of all complete windows
     starts = np.arange(
         0, total_samples - window_samples + 1, stride_samples, dtype=np.int64
     )
@@ -45,8 +47,11 @@ def predictions_complete(output_path, expected_onsets):
         if not all(column in df.columns for column in required_columns):
             return False
 
+        # Recordings shorter than one window should have an empty prediction file
         if len(expected_onsets) == 0:
             return df.empty
+
+        # Verify that all expected windows are present in the correct order
         if not np.array_equal(df["onset"].to_numpy(), expected_onsets):
             return False
         if not np.all(df["duration"] == WINDOW_SECONDS):
@@ -60,6 +65,7 @@ def predictions_complete(output_path, expected_onsets):
 
         return True
     except (OSError, ValueError, TypeError, KeyError):
+        # Invalid or unreadable files are treated as incomplete
         return False
 
 
@@ -72,6 +78,10 @@ def inference_dataset(
     batch_size=64,
     device="cpu",
 ):
+    """
+    Perform sliding-window inference across a SzCORE dataset or a selected
+    subset of subjects, with support for resuming interrupted inference.
+    """
 
     if stride_seconds <= 0 or batch_size <= 0:
         raise ValueError("Stride and batch size must be positive.")
@@ -80,12 +90,14 @@ def inference_dataset(
     if not weights_path.is_file():
         raise FileNotFoundError(weights_path)
 
+    # Accept subject identifiers both with and without the BIDS prefix
     if subjects is not None:
         subjects = {
             subject if subject.startswith("sub-") else f"sub-{subject}"
             for subject in subjects
         }
 
+    # Restrict inference to the requested subjects, or use the entire dataset
     recordings = sorted(
         [
             path
@@ -124,6 +136,8 @@ def inference_dataset(
 
     for i, edf_path in enumerate(recordings, start=1):
         recording_start = time.perf_counter()
+
+        # Preserve the EEG-BIDS directory structure in the prediction outputs
         relative_path = edf_path.relative_to(dataset_dir)
         recording_output_dir = output_dir / relative_path.parent
         recording_output_dir.mkdir(parents=True, exist_ok=True)
@@ -131,6 +145,9 @@ def inference_dataset(
             f"{edf_path.stem}_stride-{stride_seconds}_predictions.csv"
         )
         expected_onsets = get_expected_onsets(edf_path, stride_seconds)
+
+        # Retain recordings shorter than the window duration by generating
+        # an empty prediction file for subsequent dataset-level evaluation
         if len(expected_onsets) == 0:
             print(
                 f"WARNING: Recording shorter than "
@@ -186,6 +203,8 @@ def inference_dataset(
         ):
             raise ValueError("Invalid seizure probabilities.")
 
+        # Retain unthresholded probabilities for subsequent temporal
+        # aggregation and threshold optimisation
         df = pd.DataFrame(
             {
                 "onset": onsets,
@@ -210,6 +229,7 @@ def inference_dataset(
         print(f"Inference time: {elapsed:.2f} seconds")
         print("Saved to:", output_path, flush=True)
 
+        # Release the EEG array before loading the next recording
         del eeg
 
     elapsed = time.perf_counter() - start_time

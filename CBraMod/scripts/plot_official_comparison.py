@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+# Inference configurations retained for official SzCORE evaluation
 CONFIGURATIONS = [
     "original_baseline",
     "optimised_baseline",
@@ -36,6 +37,7 @@ METRICS = {
 
 
 def load_results(run_dir):
+    """Load and combine official SzCORE evaluation results for a training run."""
     paths = {
         "CHB-MIT validation": run_dir
         / "validation_official_evaluation/official_metrics.csv",
@@ -55,6 +57,7 @@ def load_results(run_dir):
 
         df = pd.read_csv(path)
 
+        # Ensure that all four configurations are present exactly once
         if len(df) != len(CONFIGURATIONS) or set(df["configuration"]) != set(
             CONFIGURATIONS
         ):
@@ -67,13 +70,17 @@ def load_results(run_dir):
 
 
 def plot_metric(ax, results, datasets, metric):
+    """Compare a selected evaluation metric across inference configurations."""
     x = np.arange(len(datasets))
     width = 0.19
 
+    # Express bounded performance metrics as percentages while retaining
+    # false alarm rates in their original units of alarms per day
     percentage = metric != "false_alarms_per_day"
     scale = 100 if percentage else 1
 
     for i, configuration in enumerate(CONFIGURATIONS):
+        # Maintain a consistent dataset order for every configuration
         selected = (
             results[results["configuration"] == configuration]
             .set_index("dataset")
@@ -85,6 +92,7 @@ def plot_metric(ax, results, datasets, metric):
         if not np.isfinite(values).all():
             raise ValueError(f"Missing or invalid values for {metric}")
 
+        # Position the four configuration bars around each dataset centre
         bars = ax.bar(
             x + (i - 1.5) * width,
             values,
@@ -93,16 +101,10 @@ def plot_metric(ax, results, datasets, metric):
             color=COLOURS[i],
         )
 
-        ax.bar_label(
-            bars,
-            fmt="%.1f",
-            padding=3,
-            fontsize=8,
-        )
+        ax.bar_label(bars, fmt="%.1f", padding=3, fontsize=8)
 
     ax.set_xticks(x)
     ax.set_xticklabels(datasets)
-
     ax.set_ylabel(f"{METRICS[metric]} (%)" if percentage else METRICS[metric])
 
     ax.set_title(METRICS[metric], fontweight="bold")
@@ -110,6 +112,8 @@ def plot_metric(ax, results, datasets, metric):
     ax.set_axisbelow(True)
     ax.set_ylim(bottom=0)
 
+    # Use consistent limits for percentage metrics and adaptive limits
+    # for false alarm rates
     if percentage:
         ax.set_ylim(top=110)
     else:
@@ -119,76 +123,41 @@ def plot_metric(ax, results, datasets, metric):
     ax.spines["right"].set_visible(False)
 
 
-def save_comparison(
-    results,
-    datasets,
-    metrics,
-    title,
-    output_path,
-):
+def save_comparison(results, datasets, metrics, title, output_path):
+    """Generate and save a comparison figure containing one or more metrics."""
     n_metrics = len(metrics)
-
-    fig, axes = plt.subplots(
-        1,
-        n_metrics,
-        figsize=(7 * n_metrics, 5.5),
-        squeeze=False,
-    )
-
+    fig, axes = plt.subplots(1, n_metrics, figsize=(7 * n_metrics, 5.5), squeeze=False)
     axes = axes.ravel()
 
     for ax, metric in zip(axes, metrics):
         plot_metric(ax, results, datasets, metric)
 
+    # Use a shared legend because all subplots contain the same configurations
     handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, fontsize=10)
+    fig.suptitle(title, fontsize=14, fontweight="bold")
 
-    fig.legend(
-        handles,
-        labels,
-        loc="lower center",
-        ncol=2,
-        frameon=False,
-        fontsize=10,
-    )
-
-    fig.suptitle(
-        title,
-        fontsize=14,
-        fontweight="bold",
-    )
-
+    # Reserve space for the shared legend and figure title
     fig.tight_layout(rect=[0, 0.12, 1, 0.92])
-
-    fig.savefig(
-        output_path,
-        dpi=300,
-        bbox_inches="tight",
-    )
-
+    fig.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
-
     print(f"Saved: {output_path}")
 
 
 def main(run_dir):
+    """Generate official SzCORE comparison figures for a single training run."""
     results = load_results(run_dir)
-
     output_dir = run_dir / "official_comparison_plots"
     output_dir.mkdir(parents=True, exist_ok=True)
+    validation_test = ["CHB-MIT validation", "CHB-MIT test"]
 
-    validation_test = [
-        "CHB-MIT validation",
-        "CHB-MIT test",
-    ]
-
-    cross_dataset = [
-        "CHB-MIT test",
-        "Siena",
-        "SeizeIT",
-        "TUH",
-    ]
+    # Compare held-out datasets without including the validation partition
+    # used for inference configuration selection
+    cross_dataset = ["CHB-MIT test", "Siena", "SeizeIT", "TUH"]
 
     # Validation versus test
+    # Assess whether improvements obtained during validation transfer
+    # to unseen CHB-MIT patients
 
     save_comparison(
         results,
@@ -215,6 +184,8 @@ def main(run_dir):
     )
 
     # Cross-dataset comparison
+    # Assess generalisation using the same frozen inference configurations
+    # across the CHB-MIT test partition and external datasets
 
     save_comparison(
         results,
@@ -249,12 +220,7 @@ def main(run_dir):
     )
 
     # Save consolidated numerical results
-
-    results.to_csv(
-        output_dir / "combined_official_metrics.csv",
-        index=False,
-    )
-
+    results.to_csv(output_dir / "combined_official_metrics.csv", index=False)
     print("\nPASS: Official comparison plots generated.")
 
 

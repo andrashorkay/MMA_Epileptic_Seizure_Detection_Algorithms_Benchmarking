@@ -29,9 +29,7 @@ runai submit cbramod-oversampling \
         set -e
         set -o pipefail
         umask 077
-
         cd $PROJECT_DIR
-
         mkdir -p $EXPERIMENT_DIR
 
         python -u finetune_main_oversampling_rcp.py \

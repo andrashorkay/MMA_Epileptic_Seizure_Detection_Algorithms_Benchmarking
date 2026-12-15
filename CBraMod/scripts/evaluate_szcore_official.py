@@ -9,7 +9,9 @@ from szcore_evaluation.evaluate import evaluate_dataset
 def evaluate_configurations(
     annotations_dir, predictions_dir, configurations_path, output_dir
 ):
+    """Evaluate selected inference configurations using the official SzCORE evaluator."""
 
+    # Load the inference configurations previously selected during validation
     with configurations_path.open() as f:
         configurations = json.load(f)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -28,9 +30,15 @@ def evaluate_configurations(
             for path in hypothesis_dir.rglob("*_events.tsv")
         }
 
+        # Ensure that every reference recording has a corresponding
+        # prediction file and that no additional predictions are present
         if reference_files != hypothesis_files:
             raise ValueError(f"Annotation files do not match for {name}.")
         print(f"\n=== Evaluating {name} ===")
+
+        # Use the official SzCORE evaluator with subject-level macro-averaging.
+        # Counts are accumulated across recordings within each subject before
+        # computing subject-level metrics and averaging across subjects.
         scores = evaluate_dataset(
             reference=annotations_dir,
             hypothesis=hypothesis_dir,
@@ -38,6 +46,7 @@ def evaluate_configurations(
             avg_per_subject=True,
         )
 
+        # Combine configuration parameters and evaluation metrics into a single row
         row = {"configuration": name, **config}
         for prefix in ["sample", "event"]:
             for metric, value in scores[f"{prefix}_results"].items():
@@ -47,6 +56,8 @@ def evaluate_configurations(
 
     df = pd.DataFrame(results)
 
+    # Distinguish false-positive events per day from false-positive
+    # seconds per day, preserving their respective standard deviations
     df = df.rename(
         columns={
             "event_fpRate": "false_alarms_per_day",
@@ -56,8 +67,10 @@ def evaluate_configurations(
         }
     )
 
+    # Save all official metrics for subsequent comparison across configurations
     df.to_csv(output_dir / "official_metrics.csv", index=False)
 
+    # Select the principal metrics for the terminal summary
     display_columns = [
         "configuration",
         "method",

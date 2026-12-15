@@ -2,12 +2,13 @@ import numpy as np
 from timescoring import scoring
 from timescoring.annotations import Annotation
 
+# Event scoring parameters matching the official SzCORE defaults
 EVENT_PARAMETERS = scoring.EventScoring.Parameters(
-    toleranceStart=30,
-    toleranceEnd=60,
-    minOverlap=0,
-    maxEventDuration=300,
-    minDurationBetweenEvents=90,
+    toleranceStart=30,  # Tolerance before seizure onset (s)
+    toleranceEnd=60,  # Tolerance after seizure end (s)
+    minOverlap=0,  # Minimum required relative event overlap
+    maxEventDuration=300,  # Maximum event duration before splitting (s)
+    minDurationBetweenEvents=90,  # Minimum separation before merging events (s)
 )
 
 
@@ -28,19 +29,18 @@ def score_predictions(probabilities, seizures, threshold=0.5):
     Returns
     -------
     dict
-        Sample-based and event-based evaluation metrics.
+        Sample-based and event-based evaluation metrics, underlying
+        classification counts and recording duration.
     """
-
+    # sanity checks
     probabilities = np.asarray(probabilities, dtype=float)
-
     if probabilities.ndim != 1 or probabilities.size == 0:
         raise ValueError("Expected a non-empty 1D probability array.")
-
     if not 0 < threshold <= 1:
         raise ValueError("Threshold must be in (0, 1].")
 
+    # Allow undefined predictions (NaN), but validate all remaining probabilities
     valid = probabilities[~np.isnan(probabilities)]
-
     if not np.all(np.isfinite(valid) & (valid >= 0) & (valid <= 1)):
         raise ValueError("Invalid probabilities.")
 
@@ -49,24 +49,25 @@ def score_predictions(probabilities, seizures, threshold=0.5):
     # Undefined boundary predictions are treated as background
     probabilities = np.nan_to_num(probabilities, nan=0.0)
 
-    # Convert probabilities to binary predictions
+    # Apply the same strict threshold convention used for annotation export
     predicted_mask = probabilities > threshold
 
-    # Reference seizure annotations
+    # Discretise reference seizure intervals at 1 Hz, using integer
+    # truncation to match the official SzCORE annotation conversion
     reference_mask = np.zeros(recording_seconds, dtype=bool)
     for start, end in seizures:
         reference_mask[int(start) : int(end)] = True
-    ref = Annotation(reference_mask, 1)
 
-    # Predicted seizure annotations
+    # Construct reference and predicted annotations at 1 Hz
+    ref = Annotation(reference_mask, 1)
     hyp = Annotation(predicted_mask.tolist(), 1)
 
-    # Official sample-based scoring
+    # Evaluate individual seconds and complete seizure events separately
     sample_scores = scoring.SampleScoring(ref, hyp)
-
-    # Official event-based scoring
     event_scores = scoring.EventScoring(ref, hyp, EVENT_PARAMETERS)
 
+    # Return both metrics and counts to support subsequent patient-level
+    # aggregation across recordings without averaging recording-level scores
     return {
         # Sample-based metrics
         "sample_sensitivity": sample_scores.sensitivity,

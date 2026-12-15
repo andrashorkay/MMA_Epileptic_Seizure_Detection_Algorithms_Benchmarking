@@ -15,9 +15,7 @@ from scripts.sliding_window_inference import sliding_window_inference
 
 def load_recording(edf_path):
     """
-    Load a SzCORE recording and convert it to the
-    bipolar montage required by CBraMod.
-
+    Load a SzCORE recording and convert it to the bipolar montage required by CBraMod.
     Returns EEG in microvolts with shape (16, n_samples).
     """
 
@@ -29,7 +27,11 @@ def load_recording(edf_path):
 
 
 def load_model(weights_path, device):
+    """Initialise CBraMod and load the fine-tuned model weights."""
 
+    # Reconstruct the model architecture used during fine-tuning.
+    # Foundation weights are not loaded separately because the fine-tuned
+    # checkpoint contains the complete model state.
     params = SimpleNamespace(
         cuda=0,
         dropout=0.1,
@@ -38,9 +40,13 @@ def load_model(weights_path, device):
         frozen=False,
     )
     model = Model(params)
+
+    # Load the checkpoint on the CPU before transferring to the selected device
     state_dict = torch.load(weights_path, map_location="cpu", weights_only=True)
     model.load_state_dict(state_dict)
     model.to(device)
+
+    # Disable training-specific behaviour such as dropout during inference
     model.eval()
 
     return model
@@ -49,9 +55,11 @@ def load_model(weights_path, device):
 def inference_recording(
     edf_path, weights_path, output_dir, stride_seconds=1, batch_size=64, device="cpu"
 ):
+    """Generate and save window-level seizure probabilities for a single recording."""
 
     events_path = edf_path.with_name(edf_path.name.replace("_eeg.edf", "_events.tsv"))
 
+    # Reference annotations are loaded for diagnostic purposes only
     seizures = load_seizures(events_path)
     eeg = load_recording(edf_path)
 
@@ -66,6 +74,8 @@ def inference_recording(
 
     model = load_model(weights_path, device)
 
+    # Perform batched inference on 10-second windows with a configurable stride.
+    # A stride smaller than 10 seconds produces overlapping windows.
     onsets, probabilities = sliding_window_inference(
         model,
         eeg,
@@ -78,9 +88,12 @@ def inference_recording(
     if len(onsets) == 0:
         raise ValueError("Recording contains no complete windows.")
 
+    # Verify that the model produces valid seizure probabilities
     assert np.isfinite(probabilities).all()
     assert np.all((probabilities >= 0) & (probabilities <= 1))
 
+    # Store unthresholded window-level probabilities to allow subsequent
+    # temporal aggregation and threshold optimisation without repeating inference
     df = pd.DataFrame(
         {
             "onset": onsets,

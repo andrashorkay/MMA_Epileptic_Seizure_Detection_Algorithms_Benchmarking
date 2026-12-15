@@ -2,11 +2,8 @@
 set -euo pipefail
 
 PROJECT_DIR="/mnt/home/seizure-benchmark/CBraMod"
-
 DATASET_DIR="/mnt/course-cs-433/shared-ro/szcore/bids/chbmit"
-
 OUTPUT_DIR="/mnt/course-cs-433/scratch-g02/cbramod/chbmit_augmentation/train"
-
 LOG_DIR="/mnt/home/seizure-benchmark/experiments/cbramod_chbmit_run03_augmented"
 
 runai submit cbramod-augmentation \

@@ -8,16 +8,11 @@ from scripts.aggregate_predictions import aggregate_predictions
 from scripts.preprocess_szcore_one import load_seizures
 from scripts.score_predictions import score_predictions
 
-METHODS = [
-    "baseline",
-    "last",
-    "centre",
-    "mean",
-    "maximum",
-]
+METHODS = ["baseline", "last", "centre", "mean", "maximum"]
 
 
 def safe_divide(numerator, denominator):
+    """Return NaN for undefined metrics rather than assigning a value of zero."""
     return numerator / denominator.replace(0, np.nan)
 
 
@@ -28,6 +23,10 @@ def evaluate_dataset(
     thresholds,
     strides=(1, 2, 3, 4, 5, 10),
 ):
+    """
+    Evaluate combinations of sliding-window strides, temporal aggregation
+    methods and classification thresholds using SzCORE scoring.
+    """
     strides = sorted(set(strides))
     if not strides or any(s < 1 or s > 10 for s in strides):
         raise ValueError("Strides must be between 1 and 10 seconds.")
@@ -35,6 +34,9 @@ def evaluate_dataset(
         raise ValueError("Include stride 10 for the original baseline.")
 
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Reuse stride-1 predictions to evaluate larger strides without
+    # repeating model inference
     suffix = "_eeg_stride-1_predictions.csv"
     prediction_files = sorted(predictions_dir.rglob(f"*{suffix}"))
     if not prediction_files:
@@ -72,6 +74,7 @@ def evaluate_dataset(
     for i, predictions_path in enumerate(prediction_files, start=1):
         relative_path = predictions_path.relative_to(predictions_dir)
 
+        # Retain the subject identifier for subsequent patient-level aggregation
         subject = relative_path.parts[0]
 
         events_path = annotations_dir / (
@@ -94,6 +97,7 @@ def evaluate_dataset(
         if not np.isfinite(duration) or duration < 10:
             raise ValueError(f"Invalid duration: {events_path}")
 
+        # Match the integer-second resolution of SzCORE scoring
         recording_seconds = int(duration)
         seizures = load_seizures(events_path)
 
@@ -113,6 +117,8 @@ def evaluate_dataset(
                     continue
 
                 probabilities = aggregated[method].to_numpy()
+
+                # Evaluate every threshold using the same aggregated probabilities
                 for threshold in thresholds:
                     scores = score_predictions(
                         probabilities, seizures, threshold=threshold
@@ -146,11 +152,14 @@ def evaluate_dataset(
         "recording_seconds",
     ]
 
+    # Combine classification counts and recording durations separately
+    # for each patient and inference configuration
     subject_results = recording_results.groupby(
         ["subject", "stride", "method", "threshold"], as_index=False
     )[count_columns].sum()
 
-    # Calculate patient-level metrics
+    # Calculate patient-level metrics from accumulated counts rather than
+    # averaging the metrics of individual recordings
     for prefix in ["sample", "event"]:
         tp = subject_results[f"{prefix}_tp"]
         fp = subject_results[f"{prefix}_fp"]
@@ -160,10 +169,14 @@ def evaluate_dataset(
         subject_results[f"{prefix}_precision"] = safe_divide(tp, tp + fp)
         subject_results[f"{prefix}_f1"] = safe_divide(2 * tp, 2 * tp + fp + fn)
 
+    # Normalise false-positive event counts by recording duration in days
     subject_results["false_alarms_per_day"] = (
         subject_results["event_fp"] / subject_results["recording_seconds"] * 86400
     )
 
+    # At 1 Hz, each false-positive sample corresponds to one second
+    # incorrectly classified as seizure activity
+    # 86400 is the number of seconds in a day
     subject_results["false_positive_seconds_per_day"] = (
         subject_results["sample_fp"] / subject_results["recording_seconds"] * 86400
     )
@@ -182,11 +195,14 @@ def evaluate_dataset(
         "false_positive_seconds_per_day",
     ]
 
+    # Macro-average patient-level metrics to give equal weight to each
+    # patient with a defined metric, excluding NaN values
     dataset_results = subject_results.groupby(
         ["stride", "method", "threshold"], as_index=False
     )[metric_columns].mean()
 
     # Rank configurations by event-based F1
+    # Prefer fewer false alarms per day when event F1 scores are equal
     dataset_results = dataset_results.sort_values(
         ["event_f1", "false_alarms_per_day"], ascending=[False, True]
     )
@@ -235,6 +251,9 @@ if __name__ == "__main__":
     parser.add_argument("--n-thresholds", type=int, default=121)
     parser.add_argument("--strides", type=int, nargs="+", default=[1, 2, 3, 4, 5, 10])
     args = parser.parse_args()
+
+    # Search thresholds logarithmically to capture very small probabilities,
+    # explicitly retaining the original classification threshold of 0.5
     thresholds = np.unique(
         np.concatenate([np.logspace(-12, 0, args.n_thresholds), [0.5]])
     )

@@ -8,10 +8,12 @@ import pyedflib
 
 from scripts.eeg_montage import prepare_edf_channels, read_edf_bipolar
 
+# Sampling frequency and window dimensions used for preprocessing
 FS = 256
 WINDOW_SECONDS = 10
 SAMPLES_PER_WINDOW = FS * WINDOW_SECONDS
 
+# Ordered 16-channel bipolar montage expected by the CBraMod model
 CHANNELS = [
     "FP1-F7",
     "F7-T7",
@@ -31,6 +33,7 @@ CHANNELS = [
     "P4-O2",
 ]
 
+# Map legacy electrode names to their modern equivalents
 CHANNEL_ALIASES = {
     "T3": "T7",
     "T4": "T8",
@@ -40,6 +43,10 @@ CHANNEL_ALIASES = {
 
 
 def standardise_channel(label):
+    """
+    Standardise bipolar channel names by normalising capitalisation,
+    removing whitespace and replacing legacy electrode names.
+    """
     electrodes = label.strip().upper().split("-")
 
     return "-".join(
@@ -49,6 +56,19 @@ def standardise_channel(label):
 
 
 def load_seizures(events_path):
+    """
+    Extract seizure intervals from a SzCORE event annotation file.
+
+    Parameters
+    ----------
+    events_path : Path
+        Path to the corresponding EEG-BIDS events TSV file.
+
+    Returns
+    -------
+    list of tuples
+        Seizure intervals (start, end) in seconds.
+    """
     seizures = []
 
     with events_path.open() as f:
@@ -56,6 +76,7 @@ def load_seizures(events_path):
         for row in reader:
             event_type = row["eventType"].strip().lower()
 
+            # Include all seizure types and ignore background annotations
             if event_type.startswith("sz"):
                 start = float(row["onset"])
                 duration = float(row["duration"])
@@ -71,6 +92,22 @@ def load_seizures(events_path):
 
 
 def preprocess_recording(edf_path, output_dir):
+    """
+    Segment an EEG recording into labelled, non-overlapping 10-second
+    windows using the CBraMod bipolar montage.
+
+    Parameters
+    ----------
+    edf_path : Path
+        Path to the EEG-BIDS recording in EDF format.
+    output_dir : Path
+        Destination directory for the preprocessed windows.
+
+    Notes
+    -----
+    Each window is saved as a pickle file containing the EEG signal
+    X of shape (16, 2560) and a binary seizure label y.
+    """
     events_path = edf_path.with_name(edf_path.name.replace("_eeg.edf", "_events.tsv"))
 
     if not edf_path.exists():
@@ -91,6 +128,8 @@ def preprocess_recording(edf_path, output_dir):
     with pyedflib.EdfReader(str(edf_path)) as edf:
         indices, labels, total_samples = prepare_edf_channels(edf, CHANNELS, FS)
         recording_duration = total_samples / FS
+
+        # Retain only complete windows; discard any remaining partial window
         n_windows = total_samples // SAMPLES_PER_WINDOW
 
         for start, end in seizures:
@@ -100,12 +139,17 @@ def preprocess_recording(edf_path, output_dir):
             start_sample = i * SAMPLES_PER_WINDOW
             start_time = i * WINDOW_SECONDS
             end_time = start_time + WINDOW_SECONDS
+
+            # Extract the window in the required bipolar channel order
             X = read_edf_bipolar(
                 edf, indices, labels, CHANNELS, start=start_sample, n=SAMPLES_PER_WINDOW
             )
 
             assert X.shape == (16, 2560)
             assert np.isfinite(X).all()
+
+            # Label a window as positive if it overlaps any reference seizure,
+            # including seizures that completely contain the window
             y = int(
                 any(
                     start_time < seizure_end and end_time > seizure_start
@@ -114,6 +158,9 @@ def preprocess_recording(edf_path, output_dir):
             )
 
             window_labels.append(y)
+
+            # Preserve the 256 Hz signal; resampling and scaling are
+            # performed subsequently by the CBraMod dataset loader
             output_file = output_dir / f"{edf_path.stem}_window_{i:04d}.pkl"
             with output_file.open("wb") as f:
                 pickle.dump({"X": X, "y": y}, f, protocol=pickle.HIGHEST_PROTOCOL)
@@ -129,6 +176,7 @@ def preprocess_recording(edf_path, output_dir):
     print("\nPASS: SzCORE recording preprocessing.")
 
 
+# Entry point for command-line execution
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--edf", type=Path, required=True)

@@ -27,9 +27,9 @@ def sliding_window_inference(
     Returns
     -------
     onsets : np.ndarray
-        Starting time of each window in seconds.
+        Window onset times in seconds, shape (n_windows,).
     probabilities : np.ndarray
-        Predicted seizure probability for each window.
+        Predicted seizure probabilities, shape (n_windows,).
     """
 
     if eeg.ndim != 2 or eeg.shape[0] != 16:
@@ -39,19 +39,20 @@ def sliding_window_inference(
     if fs <= 0 or stride_seconds <= 0 or batch_size <= 0:
         raise ValueError("Sampling frequency, stride and batch size must be positive.")
 
+    # Compute the number of samples per window and stride
     window_samples = int(window_seconds * fs)
     stride_samples = int(stride_seconds * fs)
-
     if stride_samples < 1:
         raise ValueError("Stride must be at least one EEG sample.")
 
     n_samples = eeg.shape[1]
+    # Determine the valid range of window start indices
     range_end = n_samples - window_samples
-
     starts = np.arange(0, range_end + 1, stride_samples, dtype=np.int64)
-
     probabilities = np.empty(len(starts), dtype=np.float32)
+    # Use the same device as the model parameters
     device = next(model.parameters()).device
+    # Set the model to evaluation mode
     model.eval()
 
     with torch.inference_mode():

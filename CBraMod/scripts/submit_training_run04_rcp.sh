@@ -27,20 +27,16 @@ runai submit cbramod-run04-training \
         set -e
         set -o pipefail
         umask 077
-
         cd $PROJECT_DIR
-
         mkdir -p $EXPERIMENT_DIR
 
         test -d $DATA_DIR/train
         test -d $DATA_DIR/val
         test -d $DATA_DIR/test
-
         test -f pretrained_weights/pretrained_weights.pth
         test ! -e $EXPERIMENT_DIR/training.log
-
+        
         echo Starting Run 04 original CBraMod reproduction
-
         python -u finetune_main_run04.py \
             --downstream_dataset CHB-MIT \
             --datasets_dir $DATA_DIR \

@@ -28,7 +28,6 @@ runai submit cbramod-augmented-v2 \
         set -e
         set -o pipefail
         umask 077
-
         cd $PROJECT_DIR
         mkdir -p $EXPERIMENT_DIR
 

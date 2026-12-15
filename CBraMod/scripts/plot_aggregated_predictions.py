@@ -8,6 +8,7 @@ from scripts.preprocess_szcore_one import load_seizures
 
 
 def plot_aggregated_predictions(predictions_path, events_path):
+    """Compare second-level seizure probabilities across temporal aggregation methods."""
 
     df = pd.read_csv(predictions_path)
     seizures = load_seizures(events_path)
@@ -22,12 +23,15 @@ def plot_aggregated_predictions(predictions_path, events_path):
     output_dir = predictions_path.parent / "plots"
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    # Allocate one row per aggregation method, with complete and zoomed views
     fig, axes = plt.subplots(len(methods), 2, figsize=(16, 12), sharey=True)
 
     for i, (column, label) in enumerate(methods.items()):
         for j in range(2):
             ax = axes[i, j]
 
+            # Represent second-level predictions as piecewise constant values.
+            # Clip probabilities for visualisation on a logarithmic scale.
             ax.step(
                 df["second"],
                 df[column].clip(lower=1e-15),
@@ -36,6 +40,7 @@ def plot_aggregated_predictions(predictions_path, events_path):
                 label=label,
             )
 
+            # Highlight reference seizure intervals, with a single legend entry
             for k, (start, end) in enumerate(seizures):
                 ax.axvspan(
                     start,
@@ -50,6 +55,8 @@ def plot_aggregated_predictions(predictions_path, events_path):
             ax.grid(alpha=0.2)
             ax.legend(loc="upper right")
 
+            # Display the complete recording on the left and the seizure
+            # intervals with 30 seconds of surrounding context on the right
             if j == 0:
                 ax.set_xlim(0, len(df))
             elif seizures:
