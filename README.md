@@ -3,7 +3,7 @@ This repository contains a project developed as part of the **[CS-433](https://e
 
 ## 1. Project Overview
 
-This project benchmarks three machine learning approaches for epileptic seizure detection using electroencephalography (EEG) data, introduced in 2025 and 2026. The project is organised into three stages:
+This project benchmarks three machine learning approaches introduced in 2025 and 2026 for epileptic seizure detection using electroencephalography (EEG) data. The project is organised into three stages:
 
 - **Model selection:** Literature review and selection of models based on source code availability, dataset accessibility and computational feasibility.
 - **SzCORE adaptation:** Adaptation of data preprocessing, model inputs and prediction formats to ensure compatibility with the [SzCORE](https://epilepsybenchmarks.com/) benchmarking framework [\[1\]](#ref-szcore).
@@ -15,7 +15,6 @@ As an additional contribution to the Embedded Systems Laboratory, the project ex
 
 ### 2.1 CBraMod
 
-### 2.1 CBraMod
 
 [CBraMod](https://github.com/wjq-learning/CBraMod) (Criss-Cross Brain Foundation Model), introduced by Wang et al. (2025) [\[2\]](#ref-cbramod), is a foundation model for EEG decoding published at ICLR 2025. Its architecture employs a criss-cross Transformer that separately models spatial and temporal dependencies through parallel attention mechanisms.
 
@@ -52,7 +51,7 @@ The implementation and adaptation of DBConformer can be found in the [DBConforme
 
 ## 3. Datasets
 
-The CHB-MIT, Siena, SeizeIT1 and TUH datasets were provided by ESL in a SzCORE-compatible format on the EPFL Research Computing Platform ([RCP](https://www.epfl.ch/research/facilities/rcp/)). Some datasets are openly accessible, while others are subject to access restrictions and data usage agreements.
+The CHB-MIT, Siena, SeizeIT1, TUH and Dianlund datasets were provided by ESL in a SzCORE-compatible format on the EPFL Research Computing Platform ([RCP](https://www.epfl.ch/research/facilities/rcp/)). Some datasets are openly accessible, while others are subject to access restrictions and data usage agreements.
 
 The Helsinki NICU dataset was obtained independently and converted into a SzCORE-compatible format as part of this project.
 
@@ -74,7 +73,7 @@ The Siena Scalp EEG Database [\[6\]](#ref-siena) contains EEG recordings from 14
 
 ### 3.3 SeizeIT1
 
-The SeizeIT1 dataset [\[7\]](#ref-seizeit) contains long-term EEG recordings from 42 patients undergoing pre-surgical evaluation at UZ Leuven. Access was provided by ESL and external availability was not verified.
+The SeizeIT1 dataset [\[7\]](#ref-seizeit) contains long-term EEG recordings from 42 patients undergoing pre-surgical evaluation at UZ Leuven. Access was provided by ESL, and external availability was not verified.
 
 - [Original dataset – KU Leuven](https://doi.org/10.48804/P5Q0OJ)
 - [SzCORE dataset description](https://epilepsybenchmarks.com/datasets/seizeit/)
@@ -95,6 +94,12 @@ The original dataset release does not follow the SzCORE data format. As part of 
 - [Original dataset – Zenodo](https://zenodo.org/records/4940267)
 - [Dataset publication](https://doi.org/10.1038/sdata.2019.39)
 - [Extended epilepsy2bids library](./epilepsy2bids/)
+
+### 3.6 Dianalund
+
+The Dianalund dataset [\[10\]](#ref-dianalund) contains 4,360 hours of EEG recordings from 65 patients, predominantly adults, collected at the Filadelfia Danish Epilepsy Centre between 2018 and 2020. A total of 398 seizures were annotated by three independent experts. The dataset is largely kept private for independent evaluation of seizure detection algorithms.
+
+- [SzCORE dataset description](https://epilepsybenchmarks.com/datasets/dianalund/)
 
 ## 4. Benchmarking Framework
 
@@ -167,7 +172,7 @@ Model-specific documentation provides more detailed instructions for the reprodu
 
 ## 6. Installation and Environment
 
-The Python dependencies required for the three models, data preprocessing and performance evaluation are specified in the root [`requirements.txt`](./requirements.txt) file.If the user intends to use the NICU-to-BIDS conversion functionality, the `epilepsy2bids` library must also be installed.  This can be done by installing the dependencies and the local version of `epilepsy2bids` from the root directory of the repository:
+The Python dependencies required for the three models, data preprocessing and performance evaluation are specified in the root [`requirements.txt`](./requirements.txt) file. If the user intends to use the NICU-to-BIDS conversion functionality, the `epilepsy2bids` library must also be installed. This can be done by installing the dependencies and the local version of `epilepsy2bids` from the root directory of the repository:
 
 ```bash
 python -m pip install -r requirements.txt
@@ -199,20 +204,55 @@ The trained models are made available to facilitate reproduction of the benchmar
 Details regarding the available weights, corresponding experimental configurations and training procedures are provided in the respective model documentation.
 
 ## 9. Results
+
 ### 9.1 Model-Specific Results
-MISSING
-#### 9.1.1 CBraMod
-MISSING
-#### 9.1.2 DBConformer
-MISSING
-#### 9.1.3 PySeizure
-MISSING
+
+**CBraMod:** Four fine-tuning configurations were evaluated on CHB-MIT, Siena, SeizeIT1 and TUH. Temporal augmentation (Run 03) achieved the highest window-level ROC-AUC (87.34%) and PR-AUC (37.54%) on held-out CHB-MIT patients. Inference optimisation improved validation event F1-scores, but these improvements did not consistently generalise across datasets.
+
+Detailed results: [CBraMod documentation](./CBraMod/README.md).
+
+**DBConformer:** The original experiments were reproduced on the Helsinki NICU dataset, achieving a window-level ROC-AUC of 75.45%, compared with 72.08% in the original publication. Evaluation on the SzCORE datasets showed high seizure detection sensitivity but frequent false alarms.
+
+Detailed results: [DBConformer documentation](./DBConformer/README.md).
+
+**PySeizure:** The seven classifiers were retrained on CHB-MIT. Their mean probability vote achieved a ROC-AUC of 0.937 on held-out patients, compared with 0.904 in the original publication. Performance decreased across external datasets, and the inclusion of deep learning models did not consistently improve event F1-scores.
+
+Detailed results: [PySeizure documentation](./PySeizure/README.md).
+
 ### 9.2 Cross-Model Comparison
-MISSING
-#### 9.2.1 Sample-Based Evaluation
-MISSING
-#### 9.2.2 Event-Based Evaluation
-MISSING
+
+The following table presents the SzCORE benchmarking results averaged over patients. CBraMod-01 and CBraMod-02 correspond to Runs 01 and 02 using optimised mean and baseline aggregation, respectively. PySeizure uses the mean probability vote of all seven classifiers with label-free post-processing.
+
+| Dataset | Model | Event sensitivity | Event precision | Event F1 | FA/day | Sample F1 |
+|---|---|---:|---:|---:|---:|---:|
+| Siena | DBConformer | 0.84 | 0.08 | 0.11 | 179 | 0.08 |
+| Siena | PySeizure | 0.69 | 0.12 | 0.12 | 122 | 0.07 |
+| Siena | CBraMod-01 | 0.27 | 0.40 | **0.20** | 15.25 | 0.10 |
+| Siena | CBraMod-02 | 0.007 | 0.25 | 0.013 | 0.59 | 0.004 |
+| TUH | DBConformer | 0.86 | 0.16 | **0.20** | 205 | 0.11 |
+| TUH | PySeizure | 0.33 | 0.19 | 0.15 | 50 | 0.07 |
+| TUH | CBraMod-01 | 0.14 | 0.32 | 0.12 | 11.71 | 0.04 |
+| TUH | CBraMod-02 | 0.03 | 0.39 | 0.04 | 1.06 | 0.01 |
+| SeizeIT1 | DBConformer | 0.91 | 0.005 | 0.01 | 208.4 | 0.0035 |
+| SeizeIT1 | PySeizure | 0.68 | 0.02 | 0.03 | 62 | 0.04 |
+| SeizeIT1 | CBraMod-01 | 0.16 | 0.07 | **0.07** | 3.03 | 0.05 |
+| SeizeIT1 | CBraMod-02 | 0.04 | 0.15 | 0.04 | 0.35 | 0.02 |
+| CHB-MIT | DBConformer | 0.99 | 0.03 | 0.05 | 271 | 0.01 |
+| CHB-MIT | PySeizure | — | — | — | — | — |
+| CHB-MIT | CBraMod-01 | — | — | — | — | — |
+| CHB-MIT | CBraMod-02 | — | — | — | — | — |
+| Dianalund | DBConformer | — | — | — | — | — |
+| Dianalund | PySeizure | 0.77 | 0.02 | 0.03 | 120 | 0.26 |
+| Dianalund | CBraMod-01 | — | — | — | — | — |
+| Dianalund | CBraMod-02 | — | — | — | — | — |
+
+FA/day denotes false alarms per day. Dashes indicate unavailable or excluded results. CHB-MIT results are excluded from the cross-model comparison for PySeizure and CBraMod because the dataset was used for training or fine-tuning.
+
+No model consistently outperformed the others across the evaluated datasets. DBConformer detects more seizures but raises frequent false alarms, while CBraMod produces fewer false alarms at the expense of lower sensitivity. PySeizure generally lies between the two.
+
+All three models achieved event F1-scores no higher than 0.20 on external datasets. Differences in training populations, preprocessing and inference strategies limit the extent to which these results can be attributed to model architecture alone.
+
+Further experimental results and discussion are provided in the [scientific report](./report/).
 
 ## 10. NICU-to-BIDS Extension
 
@@ -256,20 +296,21 @@ In the two files examined (subjects 7 and 15), these windows originate from sepa
 
 ## 11. Known Limitations
 
-## 11. Known Limitations
+- **Model inputs:** The three models use different EEG channels, electrode montages, sampling frequencies, normalisation procedures and input window durations. They are evaluated using the same framework but do not necessarily receive the same EEG information.
 
-The following limitations should be considered when interpreting the benchmarking results:
+- **Training and reproducibility:** The models differ in their pretraining, fine-tuning and handling of class imbalance. Some implementation details were missing from the original publications and had to be decided during this project. Performance differences cannot be attributed to the model architectures alone.
 
-- **Model-specific input requirements:** although all models are evaluated within the SzCORE framework, differences in EEG channel selection, electrode montages, sampling frequencies, signal normalisation and input window durations mean that the models do not necessarily receive equivalent EEG information.
-- **Training strategies and implementation decisions:** differences in pretraining datasets, fine-tuning procedures, training configurations and class imbalance handling limit the extent to which performance differences can be attributed solely to the model architectures. Where the original publications or implementations did not provide sufficient detail, additional implementation decisions were made within this project, which may partly explain discrepancies between the observed and originally reported performance.
-- **Dataset partitioning and evaluation coverage:** the models do not necessarily use identical training, validation and test populations. Differences in patient partitions, recording coverage and the number of evaluated seizures limit direct comparability between their results. Furthermore, the reproduction of the original CBraMod training procedure retains a patient overlap between the training and validation partitions.
-- **Inference configuration selection:** seizure detection performance depends on the selected classification thresholds, temporal aggregation methods and other post-processing parameters. Configurations selected using limited validation populations may not generalise to other patients or datasets.
-- **Dataset heterogeneity:** differences in patient populations, recording conditions, EEG acquisition systems and seizure annotation procedures may influence cross-dataset generalisation. The Helsinki NICU dataset differs substantially from the other datasets due to its neonatal population, including differences in brain development, EEG characteristics and seizure manifestations.
-- **Class imbalance and training difficulties:** the limited proportion of seizure activity in long-term EEG recordings presents a considerable challenge for model training. Multiple CBraMod fine-tuning experiments were conducted to investigate alternative training strategies, including seizure oversampling and temporal augmentation. These experiments do not constitute an exhaustive investigation of possible approaches.
-- **Computational and time constraints:** the number of training experiments, the range of configurations investigated and the extent of hyperparameter optimisation were limited by the computational resources and time available for this project. Consequently, the authors do not claim the reported results represent the optimal achievable performance of each model.
-- **Reproducibility of published results:** differences between the original experimental procedures and the SzCORE benchmarking protocol, including dataset partitioning, preprocessing, inference and evaluation methodologies, limit direct comparability with the performance reported in the original publications.
-- **Limited evaluation on neonatal EEG:** not all selected models were evaluated on the Helsinki NICU dataset. Extending the benchmarking experiments to include all three models on neonatal EEG would provide further insights into their suitability for neonatal seizure detection and their ability to generalise across different age groups and clinical populations.
-- **Potential overlap between pretraining and evaluation datasets:** CBraMod was originally pretrained on the Temple University Hospital EEG Corpus (TUEG), while the TUH EEG Seizure Corpus (TUSZ), a subset of the broader corpus, is used for cross-dataset evaluation in this project. As the extent of potential overlap between the pretraining and evaluation recordings has not been established, the corresponding results should be interpreted with caution.
+- **Dataset partitioning:** The training, validation and test populations differ between models, as do the recording durations and numbers of seizures evaluated. The reproduction of the original CBraMod training procedure also retains a patient overlap between the training and validation sets.
+
+- **Inference:** Classification thresholds, temporal aggregation and other post-processing parameters affect seizure detection performance. Parameters selected on small validation sets may not generalise to other patients.
+
+- **Dataset differences:** Patient populations, recording conditions, EEG acquisition systems and annotation procedures vary across datasets. The Helsinki NICU dataset contains neonatal EEG, which differs from that of older patients. Only DBConformer was trained and evaluated on this dataset.
+
+- **Class imbalance:** Seizures account for a small proportion of long-term EEG recordings. Seizure oversampling and temporal augmentation were investigated for CBraMod, but other approaches to class imbalance remain unexplored.
+
+- **Computational and time constraints:** Available resources limited the number of training experiments and the extent of hyperparameter optimisation. Further experiments may improve the performance of each model.
+
+- **Potential pretraining data overlap:** CBraMod was pretrained on the Temple University Hospital EEG Corpus (TUEG), while the TUH EEG Seizure Corpus (TUSZ) was used for cross-dataset evaluation. It is not known whether the pretraining and evaluation datasets contain some of the same recordings.
 
 
 ## 12. Team Contributions
@@ -316,6 +357,9 @@ Feedback, suggestions and questions regarding the overall project or individual 
 
 <a name="ref-nicu"></a>
 [9] Stevenson, N. J., Tapani, K., Lauronen, L., & Vanhatalo, S. (2019). *A dataset of neonatal EEG recordings with seizure annotations*. Scientific Data, 6, 190039. https://doi.org/10.1038/sdata.2019.39
+
+<a name="ref-dianalund"></a>
+[10] SzCORE. *Dianalund Dataset* (version 1.0.0). Epilepsy Benchmarks. https://epilepsybenchmarks.com/datasets/dianalund/
 
 ### Software and Online Resources
 
