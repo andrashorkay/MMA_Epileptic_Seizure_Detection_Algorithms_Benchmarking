@@ -20,10 +20,12 @@ __pycache__/
 
 # Data and model artefacts
 *.pth
-*.pt
 *.ckpt
 *.edf
 *.pkl
+
+# Original CBraMod pretrained checkpoint
+!/CBraMod/pretrained_weights/pretrained_weights.pth
 
 # LaTeX compilation
 *.aux

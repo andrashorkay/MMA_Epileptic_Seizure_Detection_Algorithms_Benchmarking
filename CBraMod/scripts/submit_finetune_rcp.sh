@@ -11,7 +11,7 @@ MODEL_DIR="/mnt/home/seizure-benchmark/experiments/cbramod_chbmit_run01"
 
 # Submit training job
 runai submit cbramod-finetune \
-    --project course-cs-433-horkay \
+    --project "${RCP_PROJECT:?Set RCP_PROJECT}" \
     --interactive \
     --gpu 1 \
     --cpu 4 \
@@ -19,9 +19,9 @@ runai submit cbramod-finetune \
     --memory 16G \
     --memory-limit 32G \
     --image pytorch/pytorch:2.4.1-cuda12.4-cudnn9-devel \
-    --run-as-uid 243269 \
-    --run-as-gid 30257 \
-    --supplemental-groups 90077,90178,90230,90279 \
+    --run-as-uid "${RCP_UID:?Set RCP_UID}" \
+    --run-as-gid "${RCP_GID:?Set RCP_GID}" \
+    --supplemental-groups "${RCP_SUPPLEMENTAL_GROUPS:?Set RCP_SUPPLEMENTAL_GROUPS}" \
     --existing-pvc claimname=home,path=/mnt/home \
     --existing-pvc claimname=course-cs-433-scratch-g02,path=/mnt/course-cs-433/scratch-g02 \
     --environment HOME=/mnt/home \
@@ -43,7 +43,7 @@ runai submit cbramod-finetune \
 
         echo Starting Run 01 baseline training
 
-        python -u finetune_main_rcp.py \
+        python -u -m finetuning.finetune_main_rcp \
             --downstream_dataset CHB-MIT \
             --datasets_dir $DATA_DIR \
             --foundation_dir pretrained_weights/pretrained_weights.pth \

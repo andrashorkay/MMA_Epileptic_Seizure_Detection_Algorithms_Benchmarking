@@ -1,14 +1,28 @@
+# Deep learning
+torch==2.4.1
 einops
-h5py
-lmdb
-matplotlib
-mne
+torchinfo
+ptflops
+
+# Numerical computing and data processing
 numpy
 pandas
-ptflops
-pyEDFlib
-scikit_learn
 scipy
-torchinfo
+scikit-learn
+
+# EEG processing
+mne
+pyedflib
+
+# Data storage
+h5py
+lmdb
+
+# Visualisation and utilities
+matplotlib
 tqdm
-umap_learn
+umap-learn
+
+# SzCORE evaluation
+szcore-evaluation==0.0.7
+timescoring==0.0.7

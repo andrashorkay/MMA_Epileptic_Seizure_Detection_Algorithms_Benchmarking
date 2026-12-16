@@ -2,7 +2,8 @@
 data/
 __pycache__/
 output/
-/models/
+/models/    # contains downloaded model weights
+weights/    # do not include weights once they're downloaded locally with the download_weights.py script
 # not part of the submitted code
 szcore-rcp-main/
 final_szcore/

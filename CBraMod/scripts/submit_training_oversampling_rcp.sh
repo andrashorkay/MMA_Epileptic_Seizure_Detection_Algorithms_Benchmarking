@@ -8,7 +8,7 @@ DATASET_DIR="/mnt/course-cs-433/scratch-g02/cbramod/chbmit_split"
 EXPERIMENT_DIR="/mnt/home/seizure-benchmark/experiments/cbramod_chbmit_run02_oversampling"
 
 runai submit cbramod-oversampling \
-    --project course-cs-433-horkay \
+    --project "${RCP_PROJECT:?Set RCP_PROJECT}" \
     --interactive \
     --gpu 1 \
     --cpu 4 \
@@ -16,9 +16,9 @@ runai submit cbramod-oversampling \
     --memory 16G \
     --memory-limit 32G \
     --image pytorch/pytorch:2.4.1-cuda12.4-cudnn9-devel \
-    --run-as-uid 243269 \
-    --run-as-gid 30257 \
-    --supplemental-groups 90077,90178,90230,90279 \
+    --run-as-uid "${RCP_UID:?Set RCP_UID}" \
+    --run-as-gid "${RCP_GID:?Set RCP_GID}" \
+    --supplemental-groups "${RCP_SUPPLEMENTAL_GROUPS:?Set RCP_SUPPLEMENTAL_GROUPS}" \
     --existing-pvc claimname=home,path=/mnt/home \
     --existing-pvc claimname=course-cs-433-scratch-g02,path=/mnt/course-cs-433/scratch-g02 \
     --environment HOME=/mnt/home \
@@ -32,7 +32,7 @@ runai submit cbramod-oversampling \
         cd $PROJECT_DIR
         mkdir -p $EXPERIMENT_DIR
 
-        python -u finetune_main_oversampling_rcp.py \
+        python -u -m finetuning.finetune_main_oversampling_rcp \
             --downstream_dataset CHB-MIT \
             --datasets_dir $DATASET_DIR \
             --model_dir $EXPERIMENT_DIR \

@@ -16,3 +16,6 @@ __pycache__/
 *.pth
 *.pt
 *.ckpt
+
+# Include the original CBraMod pretrained checkpoint
+!/pretrained_weights/pretrained_weights.pth

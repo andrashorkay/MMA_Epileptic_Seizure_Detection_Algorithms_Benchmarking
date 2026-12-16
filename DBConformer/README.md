@@ -156,3 +156,10 @@ python3 -m pytest tests
 | `notebooks/` | exploration scripts |
 | `results/` | predictions and scores |
 | `scitas/` | training scripts for the Kuma cluster |
+
+
+## Licence
+
+The original [DBConformer implementation](https://github.com/wzwvv/DBConformer) is distributed under the [PolyForm Noncommercial Licence 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).
+
+The adapted implementation is provided for academic and non-commercial research purposes, subject to the applicable terms of the original licence.
