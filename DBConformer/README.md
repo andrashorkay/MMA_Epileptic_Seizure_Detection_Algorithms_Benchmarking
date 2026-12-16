@@ -92,7 +92,7 @@ With the same weights, our model gives the same outputs as the official one (`te
 | Moving average over 3 windows | Removes isolated peaks. |
 | Events shorter than 10 s removed | Usual minimum duration of a seizure. We set it after looking at one Siena recording, before computing any full-dataset score. |
 | Gaps between events not filled | The SzCORE scorer already merges events less than 90 s apart. |
-| No tuning on Siena, CHB-MIT or TUH | They are our test sets. |
+| No tuning on Siena, CHB-MIT, TUH or SeizeIT1 | They are our test sets. |
 
 ## Results
 
@@ -112,6 +112,7 @@ Event-based SzCORE scores, averaged over subjects:
 | Siena | 0.84 | 0.08 | 0.11 | 179 |
 | CHB-MIT | 0.99 | 0.03 | 0.05 | 271 |
 | TUH | 0.86 | 0.16 | 0.20 | 205 |
+| SeizeIT1 | 0.91 | 0.01 | 0.01 | 208 |
 
 The full scores and the predicted events are in `results/rcp/`.
 
