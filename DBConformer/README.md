@@ -1,6 +1,9 @@
 # DBConformer
 
-Reimplementation of DBConformer (Wang et al., IEEE JBHI 2026), trained on neonatal EEG (NICU) and evaluated with the SzCORE framework on Siena and CHB-MIT.
+Reimplementation of DBConformer (Wang et al., IEEE JBHI 2026), trained on neonatal EEG (NICU) and evaluated with the SzCORE framework on Siena, CHB-MIT, TUH and SeizeIT1.
+
+- Paper: [arXiv 2506.21140](https://arxiv.org/abs/2506.21140)
+- Official code and supplementary material: [github.com/wzwvv/DBConformer](https://github.com/wzwvv/DBConformer) (we used commit `02cf632`)
 
 The trained weights are in `models/dbconformer_nicu_final.pt`, so no training is needed to detect seizures.
 
@@ -45,7 +48,8 @@ python3 -m szcore_evaluation /path/to/dataset output output/score.json
 
 | Dataset | Use | Source |
 |---|---|---|
-| NICU | training | [Zenodo 4940267](https://zenodo.org/records/ | Trained on NICU rather than CHSZ | NICU provides continuous EDF recordings at 256 Hz, like SzCORE. CHSZ only contains pre-cut 4 s windows at a higher sampling rate. |4940267) |
+| NICU | training | [Zenodo 4940267](https://zenodo.org/records/ | 
+Trained on NICU rather than CHSZ since NICU provides continuous EDF recordings at 256 Hz, like SzCORE. CHSZ only contains pre-cut 4 s windows at a higher sampling rate. |4940267) |
 | Siena (BIDS) | evaluation | [Zenodo 10640762](https://zenodo.org/records/10640762) |
 | CHB-MIT (BIDS) | evaluation | [Zenodo 10259996](https://zenodo.org/records/10259996) |
 
@@ -135,7 +139,34 @@ We trained on the EPFL Kuma cluster (job scripts in `scitas/`) and ran the SzCOR
 python3 -m pytest tests
 ```
 
+`tests/test_model.py` compares our model with the official code. It is skipped unless the official repository is cloned first:
+
+```bash
+git clone https://github.com/wzwvv/DBConformer external/DBConformer_officiel
+git -C external/DBConformer_officiel checkout 02cf632
+```
+
 ## Structure
+
+```text
+DBConformer/
+├── Dockerfile            # Docker image for SzCORE (code + weights)
+├── requirements.txt      # Python dependencies
+├── conftest.py           # lets pytest find src/ from any folder
+├── src/                  # all the code (see table below)
+├── models/               # trained weights (dbconformer_nicu_final.pt)
+├── tests/                # automatic tests (pytest)
+├── scitas/               # job scripts for the Kuma cluster
+├── notebooks/            # exploration scripts (.py), they create the figures
+├── reports/figures/      # figures produced by notebooks/
+├── results/
+│   ├── loso_kuma/        # leave-one-subject-out scores on NICU, per baby
+│   ├── rcp/              # SzCORE predictions (.tsv) and scores, per dataset
+│   └── szcore_siena_mini/  # check of the SzCORE chain on one Siena recording (notebooks/03_noter_siena.py)
+├── data/                 # NICU data, downloaded locally (not on GitHub)
+├── logs/                 # Kuma job logs (not on GitHub)
+└── external/             # optional copy of the official code, for tests/test_model.py (not on GitHub)
+```
 
 | File in `src/` | Role |
 |---|---|
@@ -149,15 +180,6 @@ python3 -m pytest tests
 | `szcore_prediction.py` | computes the seizure probability of each window |
 | `szcore_postprocessing.py` | turns the probabilities into seizure events and writes the `.tsv` file |
 | `szcore_dataset.py` | runs the three previous steps on a whole dataset |
-
-| Folder | Content |
-|---|---|
-| `models/` | trained weights |
-| `tests/` | automatic tests |
-| `notebooks/` | exploration scripts |
-| `results/` | predictions and scores |
-| `scitas/` | training scripts for the Kuma cluster |
-
 
 ## Licence
 
