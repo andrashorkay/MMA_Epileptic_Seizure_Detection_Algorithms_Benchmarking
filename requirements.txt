@@ -75,11 +75,5 @@ coverage
 # Extended epilepsy2bids implementation
 -e ./epilepsy2bids
 
-# PySeizure GPU dependencies
-# To be confirmed
-# --extra-index-url https://pypi.nvidia.com
-# cuml-cu12
-# pylibraft-cu12
-# cudf-cu12
-# ucxx-cu12
-# dask-cudf-cu12
+# Model-specific dependencies, version constraints and GPU requirements
+# are documented in the respective model subdirectories.
