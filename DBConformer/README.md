@@ -45,7 +45,7 @@ python3 -m szcore_evaluation /path/to/dataset output output/score.json
 
 | Dataset | Use | Source |
 |---|---|---|
-| NICU | training | [Zenodo 4940267](https://zenodo.org/records/4940267) |
+| NICU | training | [Zenodo 4940267](https://zenodo.org/records/ | Trained on NICU rather than CHSZ | NICU provides continuous EDF recordings at 256 Hz, like SzCORE. CHSZ only contains pre-cut 4 s windows at a higher sampling rate. |4940267) |
 | Siena (BIDS) | evaluation | [Zenodo 10640762](https://zenodo.org/records/10640762) |
 | CHB-MIT (BIDS) | evaluation | [Zenodo 10259996](https://zenodo.org/records/10259996) |
 
