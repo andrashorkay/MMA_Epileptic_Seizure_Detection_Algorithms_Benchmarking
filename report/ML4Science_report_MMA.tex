@@ -14,12 +14,37 @@
 % Algorithms
 \usepackage{algorithmic} % Pseudocode
 
+% Units
+\usepackage{siunitx}
+\sisetup{
+    group-separator = {\,},
+    group-minimum-digits = 4,
+    uncertainty-mode = separate,
+    range-phrase = {--},
+    range-units = single
+}
+
 % References
-\usepackage[title,titletoc]{appendix}
 \usepackage{cite}        % IEEE citations
 \usepackage{hyperref}    % Hyperlinks (load last)
+\usepackage{pdfpages}
 
 \begin{document}
+\twocolumn[
+    \begin{center}
+        {\LARGE\bfseries Benchmarking EEG-Based Seizure Detection Models\par}
+        \vspace{4pt}
+        {\normalsize
+            \href{mailto:andras.horkay@epfl.ch}{András Horkay} (342269)
+            \quad
+            \href{mailto:mathilde.aymon@epfl.ch}{Mathilde Aymon} (XXXXXX)
+            \quad
+            \href{mailto:melusine.plumart@epfl.ch}{Mélusine Yang Rong Plumart} (XXXXXX)\par}
+        \vspace{2pt}
+        {\small CS-433 Machine Learning --- Embedded Systems Laboratory (ESL), EPFL --- 2026\par}
+    \end{center}
+    \vspace{4pt}
+]
 \section{Introduction}
 Seizures can be identified from electroencephalography (EEG), but reviewing long recordings by hand is slow, and many machine learning models have been proposed to automate it. However, their published scores are hard to compare, because datasets, metrics and evaluation protocols differ. SzCORE~\cite{dan_szcore_2025} addresses this problem with a common data format, common metrics and a public benchmark.
 
@@ -27,85 +52,95 @@ In this project, we adapt three recent and different models to SzCORE and compar
 
 \section{Setup}
 \label{sec:setup}
-Evalutation metrics ? data format ?
+All models are evaluated with SzCORE \cite{dan_szcore_2025}. Each recording is an EDF file with $19$ EEG electrodes at $256$
+Hz, and the seizures annotated by the experts are given as events described by their onset and duration. An algorithm receives one recording and must return the seizure events it detects.
+
+We use five datasets of long-term EEG provided in the SzCORE format: Siena~\cite{siena} (14 adults), CHB-MIT~\cite{chbmit} (23 mostly paediatric patients), TUH~\cite{tuh} (675 patients), SeizeIT1~\cite{seizeit} (42 patients) and Dianalund~\cite{dianalund_szcore} (65 mostly adult patients, kept private for independent evaluation). A dataset is never used for evaluation when a model was trained on it, except on held-out patients. The neonatal dataset NICU~\cite{stevenson2019} is only used to train DBConformer, and we converted it to the SzCORE format (Appendix~\ref{app:nicu}).
+
+The predictions are scored with the official SzCORE tool in two ways. In the event-based scoring, a detected event is correct if it overlaps an annotated seizure, with a tolerance of 30\,s before and 60\,s after it. In the sample-based scoring, each second is compared separately. In both cases, we report the sensitivity (fraction of seizures detected), the precision (fraction of detections that are correct) and their harmonic mean, the F1-score. We also report the number of false alarms per day, which matters most in clinical practice. All scores are averaged over patients.
+
+
 \section{DBConformer}
 
 \subsection{Model}
-DBConformer~\cite{wang_dbconformer_2026}, published in 2026, is a network for EEG decoding that combines convolutions and Transformers. It takes a 4\,s EEG window $X \in \mathbb{R}^{18 \times 1024}$ (18 bipolar channels at 256\,Hz) and returns a seizure probability. Two branches read the window in parallel. The temporal branch cuts it into 8 segments of 0.5\,s and models how the signal evolves. The spatial branch represents each channel by one vector and models how the channels relate. The two outputs are concatenated and classified by a small neural network.
+DBConformer~\cite{wang_dbconformer_2026}, published in 2026, is a network for EEG decoding that combines convolutions and Transformers. It takes a \qty{4}{\second} EEG window $X \in \mathbb{R}^{18 \times 1024}$ (18 bipolar channels at \qty{256}{\hertz}) and returns a seizure probability (see Appendix \ref{app:dbc_architecture} for details). Two branches read the window in parallel. The temporal branch cuts it into 8 segments of \qty{0.5}{\second} and models how the signal evolves. The spatial branch represents each channel by one vector and models how the channels relate. The two outputs are concatenated and classified by a small neural network.
 
 We chose this model for four reasons. Its authors report that it outperforms 13 baseline models on three EEG tasks, including seizure detection. Moreover, its code is public and the model is small enough (about 198\,000 parameters) to be retrained many times. Finally, one of the datasets used by the authors contains only neonates, and we found it interesting to investigate how a model trained on neonates behaves on the EEG of older patients.
 
 \subsection{Reproduction on NICU}
 
-We trained the model on NICU~\cite{stevenson2019}, a public dataset of neonatal EEG and one of the two seizure datasets used by the authors. We chose it over the other one, CHSZ, because it provides continuous EDF recordings at 256\,Hz, the format used by SzCORE, whereas CHSZ only contains pre-cut 4\,s windows at a higher sampling rate. 
-The authors did not release their trained weights nor their data loader for NICU, a public dataset of neonatal EEG~\cite{stevenson2019} and one of the two seizure dataset they used. We therefore built a data loader, and reimplemented the model as well as the whole training pipeline. With identical weights, our model and the official code give the same outputs.
-For the training, we worked with the 40 neonates whose seizures were annotated by all three experts (55\,157 windows) that we found. However, note that the paper only reports 39 such neonates, giving a total of 52\,534 windows. Each window is filtered with a 50\,Hz notch and a 0.5--50\,Hz band-pass. The paper does not say how to label a window from the annotations, which are given per second. Hence, we decided to take the majority vote of the experts for each second, and label a window as seizure if at least $2$ of its $4$ seconds are.
+The authors did not release their trained weights or their data loader for NICU, a publicly available dataset of neonatal EEG recordings~\cite{stevenson2019,nicu_zenodo} and one of the two seizure datasets used in the original publication. We therefore built a data loader and reimplemented the model as well as the whole training pipeline. With identical weights, our model and the official code give the same outputs.
 
-To check whether the performance of our model matched that of the paper, we followed the same leave-one-subject-out protocol. That is, we trained on 39 neonates and tested on the remaining one, for every baby, with $200$ epochs and $5$ random seeds
+We trained the model on NICU~\cite{stevenson2019}, a public dataset of neonatal EEG and one of the two seizure datasets used by the authors. We chose it over the other one, CHSZ, because it provides continuous EDF recordings at \qty{256}{\hertz}, the format used by SzCORE, whereas CHSZ only contains pre-cut \qty{4}{\second} windows at a higher sampling rate. The epilepsy2bids library was extended to load NICU in a standardised format, as discussed in the appendix.
+
+For the training, we worked with the 40 neonates whose seizures were annotated by all three experts (55\,157 windows) that we found. However, note that the paper only reports 39 such neonates, giving a total of 52\,534 windows. Each window is then filtered (see Appendix \ref{app:dbc_training} for details). The paper does not say how to label a window from the annotations, which are given per second. Hence, we decided to take the majority vote of the experts for each second, and label a window as seizure if at least $2$ of its $4$ seconds are.
+
+To check whether the performance of our model matched that of the paper, we followed the same leave-one-subject-out protocol. That is, we trained on 39 neonates and tested on the remaining one, for every baby, with $200$ epochs, $512$ minibatch windows and $5$ random seeds (see Appendix \ref{app:dbc_training} for details).
 
 \begin{table}[h]
-\centering
-\caption{Window-based scores on NICU (\%), mean $\pm$ std over 5 seeds. The paper does not report a separate binary F1.}
-\label{tab:dbc_nicu}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lcccc}
-\toprule
- & AUC & Weighted F1 & Binary F1 & Balanced acc. \\
-\midrule
-Ours & $75.5 \pm 0.2$ & $76.5 \pm 1.0$ & $35.6 \pm 1.7$ & $64.7 \pm 0.7$ \\
-Paper & 72.1 & 79.2 & -- & 65.2 \\
-\bottomrule
-\end{tabular}
+    \centering
+    \caption{Window-based scores on NICU (\unit{\percent}), mean $\pm$ std over 5 seeds. The paper does not report a separate binary F1.}
+    \label{tab:dbc_nicu}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lcccc}
+        \toprule
+              & AUC            & Weighted F1    & Binary F1      & Balanced acc.  \\
+        \midrule
+        Ours  & $75.5 \pm 0.2$ & $76.5 \pm 1.0$ & $35.6 \pm 1.7$ & $64.7 \pm 0.7$ \\
+        Paper & 72.1           & 79.2           & --             & 65.2           \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
-Our scores are close to the reported ones (Table~\ref{tab:dbc_nicu}). 
+Our scores are close to the reported ones (Table~\ref{tab:dbc_nicu}).
 The remaining differences may come from the data, as we do not have the same number of windows as in the original paper, or from the number of attention heads of the Transformer. Indeed, the supplementary material (Table~S6) reports 2, but the official code, which we followed, uses 10~\cite{dbconformer_code}.
 
 
-Also note that the weighted F1 must be read with care. It averages the F1 of the two classes (seizure and non-seizure), weighted by their number of windows, but 77.5\% of the windows contain no seizure. Hence, with these proportions, a model that never predicts a seizure would still reach a weighted F1 of nearly 70\%. The binary F1, computed on the seizure class only, would be 0 for such a model. It is therefore more informative for seizure detection, and ours is only $35.6\%$. Results also vary strongly between neonates, with a standard deviation of $16$ points for the AUC. This suggests that detecting seizures in an unseen patient is already difficult within the same population.
+Also note that the weighted F1 must be read with care. It averages the F1 of the two classes (seizure and non-seizure), weighted by their number of windows, but \qty{77.5}{\percent} of the windows contain no seizure. Hence, with these proportions, a model that never predicts a seizure would still reach a weighted F1 of nearly \qty{70}{\percent}. The binary F1, computed on the seizure class only, would be 0 for such a model. It is therefore more informative for seizure detection, and ours is only \qty{35.6}{\percent}. Results also vary strongly between neonates, with a standard deviation of $16$ points for the AUC. This suggests that detecting seizures in an unseen patient is already difficult within the same population.
 
 \subsection{Adaptation to SzCORE}
- To adapt the algorithm to SzCORE, we trained one final model on the 40 neonates. To apply it to the SzCORE datasets, we preprocess each of their EEG recordings (EDF files) in the same way as NICU. That is, we build the 18 bipolar channels (if the dataset is not already bipolar), cut the signal into consecutive 4\,s windows, and apply the same two filters to each window. As the model returns one seizure probability per window, while SzCORE expects seizure events, these probabilities are then smoothed by a moving average over 3 windows and thresholded at 0.5. Consecutive positive windows are then merged into events, and events shorter than 10\,s are removed, since seizure usually last longer. Note that we chose this minimum after looking at the predictions on one Siena recording. However, all these settings were fixed before computing the scores on the full datasets, and were not changed afterwards.
+To adapt the algorithm to SzCORE, we trained one final model on the 40 neonates. To apply it to the SzCORE datasets, we preprocess each of their EEG recordings (EDF files) in the same way as NICU. That is, we build the 18 bipolar channels (if the dataset is not already bipolar), cut the signal into consecutive \qty{4}{\second} windows, and apply the same two filters to each window. As the model returns one seizure probability per window, while SzCORE expects seizure events, these probabilities are then smoothed by a moving average over 3 windows and thresholded at 0.5 (see Appendix \ref{app:dbc_inference} for details). Consecutive positive windows are then merged into events, and events shorter than \qty{10}{\second} are removed, since seizures usually last longer. Note that we chose this minimum after looking at the predictions on one Siena recording. However, all these settings were fixed before computing the scores on the full datasets, and were not changed afterwards.
 
 \subsection{Results}
-The full scores are given in Table~\ref{tab:comparison}, which shows that the model detects most seizures, with an event sensitivity of $0.84$ on Siena, $0.99$ on CHB-MIT and $0.86$ on TUH. However, it raises $179$, $271$ and $205$ false alarms per day, so the event F1 is only $0.11$, $0.05$ and $0.20$. The high sensitivity must be read with care, since the model marks a large part of the recordings as seizure, that is 27\% of the time on Siena, 38\% on TUH and 81\% on CHB-MIT. On CHB-MIT, most seizures would thus be detected even by chance.
 
-One likely cause is the change of population, since neonatal EEG differs from the EEG of children and adults. The low binary F1 on NICU suggests that the model itself is also limited.
+The full scores are given in Table~\ref{tab:comparison}. The model detects most seizures, with an event sensitivity between $0.84$ and $0.99$ on the four datasets. This high sensitivity must, however, be read with care, since the model marks a large part of the recordings as seizure (\qty{27}{\percent} of the time on Siena, \qty{36}{\percent} on SeizeIT1, \qty{38}{\percent} on TUH and \qty{81}{\percent} on CHB-MIT). On CHB-MIT, most seizures would thus be detected even by chance. As a consequence, the model raises between $179$ and $271$ false alarms per day, and its event F1 is low on every dataset. It is highest on TUH ($0.20$) and lowest on SeizeIT1 ($0.01$). On SeizeIT1, the number of false alarms per day is similar to that on TUH, but the recordings are long and seizures are rare, so fewer alarms are correct.
 
-\section{Pyseizure}
+One likely cause is the change of population, since neonatal EEG differs from the EEG of children and adults. Also note that the low binary F1 on NICU suggests that the model itself is also limited.
+
+\section{PySeizure}
 
 \subsection{Model}
-PySeizure~\cite{chybowski_pyseizure_2025}, published in 2025, is an open-source machine learning framework that trains several classifiers on the same data and combines their outputs. Each EEG recording is resampled to 256\,Hz, filtered (band-stop at 50 and 60\,Hz, high-pass at 0.6\,Hz) and cut into 1\,s epochs. Seven models then return one seizure probability per epoch. Three of them, a logistic regression (LR), XGBoost (XGB) and a multilayer
-perceptron (MLP), work on hand-crafted features computed per channel and per epoch, after a Boruta feature election~\cite{kursa2010boruta}. The four others (CNN, EEGNet, ConvLSTM and ConvTransformer) read the filtered signal directly. A final decision is taken by a majority vote of the binary predictions or by the mean of the probabilities. 
+PySeizure~\cite{chybowski_pyseizure_2025}, published in 2025, is an open-source machine learning framework that trains several classifiers on the same data and combines their outputs. Each EEG recording is resampled to \qty{256}{\hertz}, filtered (band-stop at $50$ and \qty{60}{\hertz}, high-pass at \qty{0.6}{\hertz}) and cut into \qty{1}{\second} epochs. Seven models then return one seizure probability per epoch. Three of them, a logistic regression (LR), XGBoost (XGB) and a multilayer
+perceptron (MLP), work on hand-crafted features computed per channel and per epoch, after a Boruta feature selection~\cite{kursa2010boruta}. The four others (CNN, EEGNet, ConvLSTM and ConvTransformer) read the filtered signal directly. A final decision is taken by a majority vote of the binary predictions or by the mean of the probabilities.
 
-We chose this framework for three reasons. First, its authors report a within-dataset ROC AUC of 0.904 on CHB-MIT and claim that the models generalise across datasets, which is exactly what SzCORE measures. Second, its code is public and covers the whole pipeline, from EDF files to metrics. Finally, it gives multiple algorithms in one go: seven models of increasing complexity trained on identical inputs, from a linear baseline (LR) to Transformers. This lets us check whether more complex models transfer better to new recordings.
+We chose this framework for three reasons. First, its authors report a within-dataset ROC AUC of $0.904$ on CHB-MIT and claim that the models generalise across datasets, which is exactly what SzCORE measures. Second, its code is public and covers the whole pipeline, from EDF files to metrics. Finally, it gives multiple algorithms in one go: seven models of increasing complexity trained on identical inputs, from a linear baseline (LR) to Transformers. This lets us check whether more complex models transfer better to new recordings.
 
 \subsection{Reproduction}
-The authors did not release their trained models, so we retrained all seven from scratch on the raw PhysioNet release of CHB-MIT (683 of 686 recordings; chb12\_27-29 use another montage and were skipped), after several bugs that prevented the code from running (none changes the method). 
+The authors did not release their trained models, so we retrained all seven from scratch on the raw PhysioNet release of CHB-MIT (683 of 686 recordings; chb12\_27-29 use another montage and were skipped), after several bugs that prevented the code from running (none changes the method).
 
 Our limited compute forced several deviations from the paper. We only computed the temporal and frequency features (1620 columns for the 18 channels), because the connectivity and graph features alone would have cost about a month of CPU time. Instead of 3-fold cross-validation with Optuna tuning, we used a single patient-wise split (training on chb01-18 and chb21, which is chb01 recorded later; validation on chb19--20; test on chb22-24), the default hyperparameters of the code and 30 epochs. We also skipped the $\times4$ data augmentation and the exclusion of artefact epochs. Finally, we replaced the XGBoost hinge loss by the logistic loss, since with untuned defaults the hinge loss predicted every epoch as seizure.
 
 
 \begin{table}[t]
-\centering
-\caption{Window ROC AUC on held-out CHB-MIT patients (chb22--24,
-283\,888 windows of 1\,s, 0.54\% seizure). The paper reports the
-mean $\pm$ std over 3 folds.}
-\label{tab:pyseizure-chbmit}
-\begin{tabular}{lcc}
-\hline
-Model & Ours & Paper \\
-\hline
-LR              & 0.885 & 0.868 $\pm$ 0.091 \\
-XGB             & 0.862 & 0.877 $\pm$ 0.040 \\
-MLP             & 0.935 & 0.927 $\pm$ 0.054 \\
-CNN             & 0.879 & 0.886 $\pm$ 0.057 \\
-EEGNet          & 0.797 & 0.806 $\pm$ 0.065 \\
-ConvLSTM        & 0.913 & 0.907 $\pm$ 0.041 \\
-ConvTransformer & 0.891 & 0.785 $\pm$ 0.056 \\
-Mean vote (7)   & 0.937 & 0.904 $\pm$ 0.059 \\
-\hline
-\end{tabular}
+    \centering
+    \caption{Window ROC AUC on held-out CHB-MIT patients (chb22--24,
+        283\,888 windows of \qty{1}{\second}, \qty{0.54}{\percent} seizure). The paper reports the
+        mean $\pm$ std over 3 folds.}
+    \label{tab:pyseizure-chbmit}
+    \begin{tabular}{lcc}
+        \hline
+        Model           & Ours  & Paper             \\
+        \hline
+        LR              & 0.885 & 0.868 $\pm$ 0.091 \\
+        XGB             & 0.862 & 0.877 $\pm$ 0.040 \\
+        MLP             & 0.935 & 0.927 $\pm$ 0.054 \\
+        CNN             & 0.879 & 0.886 $\pm$ 0.057 \\
+        EEGNet          & 0.797 & 0.806 $\pm$ 0.065 \\
+        ConvLSTM        & 0.913 & 0.907 $\pm$ 0.041 \\
+        ConvTransformer & 0.891 & 0.785 $\pm$ 0.056 \\
+        Mean vote (7)   & 0.937 & 0.904 $\pm$ 0.059 \\
+        \hline
+    \end{tabular}
 \end{table}
 
 Table~\ref{tab:pyseizure-chbmit} compares test scores with the paper. All
@@ -113,115 +148,457 @@ models except ConvTransformer fall within one standard deviation of the
 reported AUC, and ConvTransformer is better than reported. We compare only
 the ROC AUC because, in the paper's tables, the ``sensitivity'' column is
 always equal to the accuracy, so it cannot be compared with a true seizure
-sensitivity. 
+sensitivity.
 
 \subsection{Adaptation to SzCORE}
-SzCORE gives 19 electrodes of the 10-20 system with a common average reference, while PySeizure was trained on the 18 bipolar channels of CHB-MIT. Since the average cancels in a difference, we rebuild each bipolar channel exactly as the difference of its two electrodes, in the training order, and fill a missing electrode with zeros. Each recording is read in 1\,h pieces, like the CHB-MIT files. This keeps the same amplitude normalisation as in training, which is computed over the whole file read, and
+SzCORE gives 19 electrodes of the 10--20 system with a common average reference, while PySeizure was trained on the 18 bipolar channels of CHB-MIT. Since the average cancels in a difference, we rebuild each bipolar channel exactly as the difference of its two electrodes, in the training order, and fill a missing electrode with zeros. Each recording is read in \qty{1}{\hour} pieces, like the CHB-MIT files. This keeps the same amplitude normalisation as in training, which is computed over the whole file read, and
 bounds the memory needed for multi-hour recordings. The pieces then go through the same preprocessing, feature extraction, Boruta selection and normaliser as during training. On a held-out CHB-MIT recording passed through this conversion, the predictions are identical to those of the original pipeline.
 
 The per-second probabilities are thresholded at 0.5. The paper's
-post-processing (its Section~4.5) moves uncertain epochs towards the \emph{true} label, so it cannot be used on a benchmark. We only kept its label-free part, which removes isolated 1\,s detections and fills 1\,s gaps. Consecutive positive seconds are then merged into events and written in the SzCORE format. The threshold and the post-processing were fixed before any SzCORE result was computed, and no setting was tuned on the SzCORE  atasets. As PySeizure was trained on CHB-MIT, we score it on the four other datasets: Siena, TUH, SeizeIT and Dianalund.
+post-processing (its Section~4.5) moves uncertain epochs towards the \emph{true} label, so it cannot be used on a benchmark. We only kept its label-free part, which removes isolated \qty{1}{\second} detections and fills \qty{1}{\second} gaps. Consecutive positive seconds are then merged into events and written in the SzCORE format. The threshold and the post-processing were fixed before any SzCORE result was computed, and no setting was tuned on the SzCORE  atasets. As PySeizure was trained on CHB-MIT, we score it on the four other datasets: Siena, TUH, SeizeIT1 and Dianalund.
 
 \subsection{Results}
-Table~\ref{tab:comparison} gives the scores of the full framework. On new hospitals, the window AUC drops from 0.94 on CHB-MIT to 0.71--0.79. This matches the paper's own cross-dataset test (CHB-MIT to TUSZ, AUC 0.51--0.62), so the claimed generalisation does not hold on SzCORE either.
-At the event level, PySeizure finds most seizures but raises 51 to 122 false alarms per day, against about 1 to 30 for the leaders of the leaderboard.
-Its precision therefore stays below 0.2, and its event F1 between 0.03 and 0.15. 
+Table~\ref{tab:comparison} gives the scores of the full framework. In new hospitals, the window AUC drops from $0.94$ on CHB-MIT to 0.71--0.79. This matches the paper's own cross-dataset test (CHB-MIT to TUSZ, AUC 0.51--0.62), so the claimed generalisation does not hold on SzCORE either.
+At the event level, PySeizure finds most seizures but raises $51$ to $122$ false alarms per day, against about 1 to 30 for the leaders of the leaderboard.
+Its precision therefore stays below $0.2$, and its event F1 ranges between $0.03$ and $0.15$.
 
 The deep models do not help: the best single models are feature-based (XGB
-on Siena with F1 0.18; MLP on TUH with F1 0.17), EEGNet is at chance level (AUC
+on Siena with F1 0.18; MLP on TUH with F1 0.17); EEGNet is at chance level (AUC
 0.50--0.58), and ConvLSTM ranks windows well but misses most seizures at the
 0.5 threshold.
 
-Adding the four deep models to the vote halves the false alarms but also lowers the sensitivity. Compared with the vote of the three feature-based models, the event F1 decreases on Siena (0.18 to 0.12) and TUH (0.17 to 0.15), and increases on SeizeIT (0.02 to 0.03) and Dianalund (0.03, almost unchanged), where it stays very low. Part of the gaps with the paper may come from our deviations (fewer features, no tuning, no augmentation). However, the drop already appears in the paper's own cross-dataset results, which suggests that it is mainly caused by the change of recording setup and population.\\
+Adding the four deep models to the vote halves the false alarms but also lowers the sensitivity. Compared with the event F1 of the three feature-based models' vote, the event F1 decreases on Siena (0.18 to 0.12) and TUH (0.17 to 0.15), and increases on SeizeIT1 (0.02 to 0.03) and Dianalund (0.03, almost unchanged), where it stays very low. Part of the gaps with the paper may come from our deviations (fewer features, no tuning, no augmentation). However, the drop already appears in the paper's own cross-dataset results, which suggests that it is mainly caused by the change of recording setup and population.\\
 \textbf{ADD REFERENCE to full results in readme of pyseizure...}
 
 \section{CBraMod}
 \subsection{Model}
-\subsection{Reproduction}
-\subsection{Adaptation to SzCORE}
-\subsection{Results}
+CBraMod~\cite{wang_cbramod_2025} is a brain foundation model pretrained through self-supervised learning on the Temple University Hospital EEG Corpus (TUEG)~\cite{obeid_tueg_2016}. Its criss-cross Transformer uses separate attention mechanisms for spatial and temporal dependencies. For seizure detection, the model processes \qty{10}{\second} EEG windows divided into one-second patches and returns a seizure probability for each window.
 
-\section{Comparison and discussion}
-\begin{table}[h]
-\centering
-\caption{SzCORE scores of the three models, averaged over patients. FA: false alarms. PySeizure is not scored on CHB-MIT, its training dataset.}
-\label{tab:comparison}
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{llccccc}
-\toprule
- & & \multicolumn{4}{c}{Event-based} & Sample \\
-\cmidrule(lr){3-6}
-Dataset & Model & Sens. & Prec. & F1 & FA/day & F1 \\
-\midrule
-\multirow{3}{*}{Siena}
- & DBConformer & 0.84 & 0.08 & 0.11 & 179 & 0.08 \\
- & PySeizure   & 0.69 & 0.12 & 0.12 & 122 & 0.07 \\
- & CBraMod     & ? & ? & ? & ? & ? \\
-\midrule
-\multirow{3}{*}{TUH}
- & DBConformer & 0.86 & 0.16 & 0.20 & 205 & 0.11 \\
- & PySeizure   & 0.33 & 0.19 & 0.15 & 50 & 0.07 \\
- & CBraMod     & ? & ? & ? & ? & ? \\
-\midrule
-\multirow{3}{*}{CHB-MIT}
- & DBConformer & 0.99 & 0.03 & 0.05 & 271 & 0.01 \\
- & PySeizure   & -- & -- & -- & -- & -- \\
- & CBraMod     & -- & -- & -- & -- & -- \\
-\midrule
-\multirow{3}{*}{SeizeIT1}
- & DBConformer & -- & -- & -- & -- & -- \\
- & PySeizure   & 0.68 & 0.02 & 0.03 & 62 & 0.04 \\
- & CBraMod     & ? & ? & ? & ? & ? \\
-\midrule
-\multirow{3}{*}{Dianalund}
- & DBConformer & -- & -- & -- & -- & -- \\
- & PySeizure   & 0.77 & 0.02 & 0.03 & 120 & 0.26 \\
- & CBraMod     & ? & ? & ? & ? & ? \\
-\midrule
-\bottomrule
-\end{tabular}
+CBraMod was selected to assess whether large-scale self-supervised pretraining improves cross-dataset seizure detection. Both the original implementation and pretrained backbone are publicly available.
+
+\subsection{Reproduction}
+Since the seizure-specific fine-tuned weights were unavailable, the backbone was fine-tuned on the original CHB-MIT dataset using the authors' preprocessing, data partitioning, augmentation procedures and training hyperparameters.
+
+The original protocol excludes cases chb12, chb13 and chb17. The remaining cases are divided into training (chb01--20), validation (chb21--22) and test (chb23--24) sets. Three limitations were identified in the original implementation. Cases chb01 and chb21 correspond to the same patient, meaning that the same patient appears in both the training and validation sets. The labelling procedure checks for seizure onset or termination within each window. Windows entirely contained within a seizure may consequently be labelled as background. Temporal augmentation is also applied to the validation and test sets. To reproduce the published results, the original preprocessing pipeline was retained, yielding 326\,993 windows, in agreement with the published results.
+
+\begin{table}[t]
+    \centering
+    \caption{Window-level classification performance on CHB-MIT (\unit{\percent}). The original publication reports the mean $\pm$ standard deviation over five random seeds.}
+    \label{tab:cbramod_reproduction}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lccc}
+        \toprule
+                     & Balanced acc.    & PR-AUC           & ROC-AUC          \\
+        \midrule
+        Reproduction & 56.86            & 28.78            & 84.68            \\
+        Paper        & $73.98 \pm 2.84$ & $36.89 \pm 3.82$ & $88.92 \pm 1.54$ \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
+The reproduced scores were lower than the published scores (Table~\ref{tab:cbramod_reproduction}), although the comparison is limited by the use of a single random seed rather than five. Based on these results and the limitations of the original implementation, three alternative fine-tuning strategies were investigated using revised preprocessing and patient-independent partitioning: random sampling (Run~01), weighted oversampling of seizure windows (Run~02) and temporal augmentation of seizure windows (Run~03). The experimental details and results are given in Appendix~\ref{app:cbramod}.
 
-Table~\ref{tab:comparison} compares the models on the SzCORE benchmark, and shows that no model seems to outperforms the others on every dataset. On Siena, PySeizure is better than DBConformer on every metric. 
-But on TUH, the event F1 of DBConformer is slightly higher 0.20 for DBConformer, 0.17 for PySeizure).
-However, despite their F1 score being clode, the two algorithm hide two opposite behavior. DBConformer raises alarms very often, implying that it finds 86\% of the seizures, but with a cost of $205$ false alarms per day, while PySeizure is more cautious. Indeed, it raises only 89 false alarms per day, but misses about half of the seizures. The F1 alone is thus not enough to choose between them: DBConformer is preferable if missing a seizure is the main concern, and PySeizure if false alarms are. Moreover, the difference in F1 is small and we did not test its statistical significance, so we do not conclude that one model is better on TUH. 
+\subsection{Adaptation to SzCORE}
 
-\textbf{Add the comparisons with CBraMod}
+The SzCORE common-average referenced EEG signals were converted into the 16 bipolar channels required by CBraMod and resampled from \qty{256}{\hertz} to \qty{200}{\hertz}. For Runs~01--03, preprocessing was revised to include all CHB-MIT cases, ensure patient-independent partitioning and label windows overlapping with a seizure as positive. Temporal augmentation was restricted to the training set.
 
-\textbf{Once we have CBraMod, i will also make a comment about the low precision }
+CBraMod produces a single seizure probability per \qty{10}{\second} window, while SzCORE requires seizure onset and duration annotations. To improve temporal localisation, sliding-window inference was investigated using strides of \qtylist{1;2;3;4;5;10}{\second}. Five aggregation methods were tested: ``baseline'', which assigns a constant probability to each non-overlapping window; ``last'', which retains the most recent completed window prediction; ``centre'', which assigns predictions around the central second; and ``mean'' and ``maximum'', which respectively retain the average and highest probabilities of all windows containing a given second.
 
-Note that our comparisons have limits. The models differ not only in their architecture but also in their training data: neonates for DBConformer, and mostly children for PySeizure \textbf{Add CBraMod}. We therefore cannot tell which of the two explains the differences. Training all models on the same dataset would separate these effects.
+The aggregation method, stride and threshold were jointly optimised on the validation data. For each run, 3,050 configurations were ranked by validation event F1-score, using the false alarm rate to resolve ties. The selected configurations were kept fixed for evaluation on CHB-MIT, Siena, SeizeIT1 and TUH, with consecutive positive seconds merged into seizure events. The aggregation methods and optimisation procedure are described in Appendix~\ref{app:cbramod}.
+
+\subsection{Results}
+
+Run~03, which uses temporal augmentation, achieved the highest window-level ROC-AUC and PR-AUC on the held-out CHB-MIT patients, reaching \qty{87.34}{\percent} and \qty{37.54}{\percent}, respectively. However, the original reproduction (Run~04) achieved the highest ROC-AUC across the external datasets, indicating that improvements in within-dataset performance do not extend to cross-dataset generalisation.
+
+The benefits of inference optimisation were most pronounced for Run~01, for which mean aggregation with a stride of \qty{3}{\second} increased the validation event F1-score from 0.50 to 0.75 compared to the baseline. On the two held-out CHB-MIT patients, event sensitivity increased from 0.59 to 0.94, although false alarms also increased from 2.82 to 13.87 per day. Run~02 achieved the same validation event F1-score with fewer false alarms. On the held-out patients, Runs~01 and~02 achieved event F1-scores of 0.62 and 0.48, respectively, with corresponding false alarm rates of 13.87 and 1.58 per day.
+
+Table~\ref{tab:comparison} shows how the trade-off between seizure detection sensitivity and false alarms varies across datasets. Despite these differences in detection behaviour, both configurations performed worse on external datasets than on CHB-MIT, even with large-scale pretraining. Results for all four runs are given in Appendix~\ref{app:cbramod}.
+
+\section{Comparison and discussion}
+
+\textbf{Melu C'est pas bizarre que sur Dianalund le sample F1 soit plus haut que le event F1 alors que c'est l'inverse partout ailleurs ?}
+
+\begin{table}[t]
+    \centering
+    \caption{Cross-dataset SzCORE performance averaged over patients. CBraMod-01 and CBraMod-02 correspond to Runs~01 and~02 with optimised mean and baseline aggregation, respectively. Dashes indicate unavailable results, and FA stands for false alarms.}
+    \label{tab:comparison}
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{llccccc}
+        \toprule
+                &             & \multicolumn{4}{c}{Event-based} & Sample                           \\
+        \cmidrule(lr){3-6}
+        Dataset & Model       & Sens.                           & Prec.  & F1    & FA/day & F1     \\
+        \midrule
+        \multirow{4}{*}{Siena}
+                & DBConformer & 0.84                            & 0.08   & 0.11  & 179    & 0.08   \\
+                & PySeizure   & 0.69                            & 0.12   & 0.12  & 122    & 0.07   \\
+                & CBraMod-01  & 0.27                            & 0.40   & 0.20  & 15.25  & 0.10   \\
+                & CBraMod-02  & 0.007                           & 0.25   & 0.013 & 0.59   & 0.004  \\
+        \midrule
+        \multirow{4}{*}{TUH}
+                & DBConformer & 0.86                            & 0.16   & 0.20  & 205    & 0.11   \\
+                & PySeizure   & 0.33                            & 0.19   & 0.15  & 50     & 0.07   \\
+                & CBraMod-01  & 0.14                            & 0.32   & 0.12  & 11.71  & 0.04   \\
+                & CBraMod-02  & 0.03                            & 0.39   & 0.04  & 1.06   & 0.01   \\
+        \midrule
+        \multirow{4}{*}{SeizeIT1}
+                & DBConformer & 0.91                            & 0.005  & 0.01  & 208.4  & 0.0035 \\
+                & PySeizure   & 0.68                            & 0.02   & 0.03  & 62     & 0.04   \\
+                & CBraMod-01  & 0.16                            & 0.07   & 0.07  & 3.03   & 0.05   \\
+                & CBraMod-02  & 0.04                            & 0.15   & 0.04  & 0.35   & 0.02   \\
+        \midrule
+        \multirow{4}{*}{CHB-MIT}
+                & DBConformer & 0.99                            & 0.03   & 0.05  & 271    & 0.01   \\
+                & PySeizure   & --                              & --     & --    & --     & --     \\
+                & CBraMod-01  & --                              & --     & --    & --     & --     \\
+                & CBraMod-02  & --                              & --     & --    & --     & --     \\
+        \midrule
+        \multirow{4}{*}{Dianalund}
+                & DBConformer & --                              & --     & --    & --     & --     \\
+                & PySeizure   & 0.77                            & 0.02   & 0.03  & 120    & 0.06   \\
+                & CBraMod-01  & --                              & --     & --    & --     & --     \\
+                & CBraMod-02  & --                              & --     & --    & --     & --     \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+No model achieved the highest event F1-score on every dataset (Table~\ref{tab:comparison}). CBraMod-01 achieved the highest event F1-score on Siena (0.20), followed by PySeizure (0.12) and DBConformer (0.11). On TUH, DBConformer achieved the highest score (0.20), followed by PySeizure (0.15) and CBraMod-01 (0.12). However, these differences were not examined at the patient level.
+
+Despite comparable F1-scores, the three models exhibit different detection behaviours. DBConformer detects more seizures but raises more false alarms, while CBraMod raises fewer false alarms but misses more seizures. PySeizure generally lies between the two. The generally low precision reflects the difficulty of identifying rare seizure activity within predominantly background EEG recordings. Across the external datasets, the event F1-scores presented in Table~\ref{tab:comparison} do not exceed 0.20 for any of the three models.
+
+The comparison is limited by differences in training, preprocessing and inference strategies. DBConformer was trained on neonatal EEG, whereas PySeizure and CBraMod were trained or fine-tuned on predominantly paediatric EEG. Although the results reveal no consistent relationship between architectural complexity and cross-dataset performance, the observed differences cannot be attributed to architecture alone. Furthermore, potential overlap between the TUH evaluation dataset and the CBraMod pretraining corpus cannot be excluded.
+
 \section{Conclusion}
 
-\textbf{A revoir et compléter}
+DBConformer, PySeizure and CBraMod were reproduced and adapted to SzCORE. Despite promising within-dataset classification performance, all three models performed poorly on external datasets, with event F1-scores no higher than 0.20. No consistent advantage was observed for larger models or pretrained models.
 
-A natural next step would be to train DBConformer on older patients, for example on CHB-MIT, and to check whether its scores on Siena improve. This would show how much of its low precision comes from the neonatal training data rather than from the model itself.
+Future research could investigate the influence of training populations by adapting DBConformer to non-neonatal EEG and evaluating PySeizure and CBraMod on the NICU dataset. This would test generalisation across age groups in both directions. Furthermore, larger and more diverse training and validation populations may improve cross-dataset performance.
 
 \section{Ethical Risks}
-Using the Digital Ethics Canvas (Appendix \textbf{add ref}), we identified risks to patient privacy, to fairness across age groups, and from the energy and GPU time used on the RCP cluster. Here we focus on the risk most related to our work: publishing a misleading evaluation of a seizure detection algorithm. The people most affected are people with epilepsy, including neonates, children, adults, and their caregivers, who may one day depend on such algorithms. Researchers and clinicians are affected too, because they rely on benchmark results to decide which models to develop and test further. If a score overestimates how well a model works, this weak model would lead to further clinical studies, where missed seizures can cause injury and frequent false alarms lead staff to ignore alerts. The severity is therefore high, since the domain is clinical/medical. However, the likelihood that our report alone changes clinical practice is low, as it is a course project and any medical device must pass clinical validation.
+Using the Digital Ethics Canvas (Appendix~\ref{app:ethical_risks}.), we identified risks to patient privacy, to fairness across age groups, and from the energy and GPU time used on the RCP cluster. Here we focus on the risk most related to our work: publishing a misleading evaluation of a seizure detection algorithm. The people most affected are people with epilepsy, including neonates, children, adults, and their caregivers, who may one day depend on such algorithms. Researchers and clinicians are affected too, because they rely on benchmark results to decide which models to develop and test further. If a score overestimates how well a model works, the weak model may be taken forward into further clinical studies, where missed seizures can cause injury and frequent false alarms lead staff to ignore alerts. The severity is therefore high, since the domain is clinical/medical. However, the likelihood that our report alone changes clinical practice is low, as it is a course project and any medical device must pass clinical validation.
 
-We assessed this risk by measuring how much each metric could mislead. On NICU, a model that never predicts a seizure would reach a weighted F1 of about 68\%, while its seizure-class F1 would be 0. On SzCORE, DBConformer reaches an event sensitivity of 0.99 on CHB-MIT, but only because it flags 81\% of the recording time as seizure, with 271 false alarms per day. We took this risk into account in three ways. First, next to the metrics used in the original papers, we always report the seizure-class F1, the false alarms per day and the fraction of time flagged as seizure. Second, we fixed every post-processing parameter before computing the benchmark scores and never tuned it on the test sets. Third, we document every point where our reproduction departs from the paper (e.g.\ 40 instead of 39 neonates) and release our code and weights so that others can check our numbers.
-
-
-%%%%%%%%%%%%%%%%%%%%%%% APPENDICES %%%%%%%%%%%%%%%%%%%%%%%%%%%
-\clearpage
-
-\begin{appendices}
-
-\section{Ethical risks}
-SALUT ANDRAS
-
-\section{AI Usage}
-The authors acknowledge the use of large language models (LLMs), including ChatGPT and Claude, for code development, debugging and report refinement. The authors reviewed the resulting implementations and take responsibility for the code, analysis and conclusions presented in this project.
-
-
-
-
-\end{appendices}
-
+We assessed this risk by measuring how much each metric could mislead. On NICU, a model that never predicts a seizure would reach a weighted F1 of about \qty{68}{\percent}, while its seizure-class F1 would be 0. On SzCORE, DBConformer reaches an event sensitivity of $0.99$ on CHB-MIT, but only because it flags \qty{81}{\percent} of the recording time as seizure, with 271 false alarms per day. We took this risk into account in three ways. First, next to the metrics used in the original papers, we always report the seizure-class F1, the false alarms per day and the fraction of time flagged as seizure. Second, we fixed every post-processing parameter before computing the benchmark scores and never tuned it on the test sets. Third, we document every point where our reproduction departs from the paper (e.g.\ $40$ instead of $39$ neonates) and release our code and weights so that others can check our numbers.
 % Sources
 \bibliographystyle{IEEEtran}
 \bibliography{references}
-\nocite{*}
+
+%%%%%%%%%%%%%%%%%%%%%%% APPENDICES %%%%%%%%%%%%%%%%%%%%%%%%%%%
+\onecolumn
+\appendices
+
+\section{Ethical Risks}
+\label{app:ethical_risks}
+\begin{center}
+    \includegraphics[page=1,width=0.8\textwidth]{figures/Ethic_Canva.pdf}
+\end{center}
+
+\twocolumn
+
+\section{AI Usage}
+The authors acknowledge the use of large language models (LLMs), including ChatGPT and Claude, for code development, debugging and report refinement. The different fine-tuning approaches used for CBraMod were also suggested by the aforementioned LLMs. The authors reviewed the resulting implementations and take responsibility for the code, analysis and conclusions presented in this project.
+
+
+% DBConformer appendix
+\section{DBConformer: Supplementary Methodology}
+\label{app:dbconformer}
+
+\subsection{Architecture}
+\label{app:dbc_architecture}
+DBConformer reads one window $X \in \mathbb{R}^{18 \times 1024}$ (18 bipolar channels, 4\,s at 256\,Hz) with two branches in parallel. The temporal branch describes how the signal evolves within the window, and the spatial branch how the channels relate to each other. Each branch turns the window into a sequence of tokens of dimension $D = 60$, processed by two Transformer blocks. A Transformer block applies multi-head self-attention, where each token becomes a weighted average of all tokens, followed by a small two-layer network applied to each token. Both sub-blocks are preceded by a layer normalisation and surrounded by a skip connection. We use 10 attention heads of dimension 6, as in the official code, which scales the attention scores by $1/\sqrt{60}$ rather than by the square root of the head dimension. Learned positional embeddings are added to the tokens of both branches, so that the model knows which half-second or which channel each token represents. Tables~\ref{tab:dbc_temporal} and~\ref{tab:dbc_spatial} detail both branches.
+
+\begin{table}[h]
+    \centering
+    \caption{Temporal branch of DBConformer, for one window.}
+    \label{tab:dbc_temporal}
+    \small
+    \begin{tabular}{p{2.6cm}p{3.3cm}c}
+        \toprule
+        Layer                & Operation                                                                & Output                  \\
+        \midrule
+        Spatial convolution  & $1\times1$ conv. mixing the 18 channels into 60 signals, batch norm.     & $60 \times 1024$        \\
+        Temporal convolution & one filter of length 63 per signal (frequency filter), batch norm., GELU & $60 \times 1024$        \\
+        Pooling              & average over blocks of 128 samples (0.5\,s), dropout 0.5                 & $60 \times 8$           \\
+        Tokens               & transposition, positional embedding                                      & $8 \times 60$           \\
+        Transformer          & 2 blocks                                                                 & $8 \times 60$           \\
+        Readout              & mean of the 8 tokens                                                     & $t \in \mathbb{R}^{60}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Spatial branch of DBConformer. The encoder is applied to each channel separately, with shared weights.}
+    \label{tab:dbc_spatial}
+    \small
+    \begin{tabular}{p{2.6cm}p{3.3cm}c}
+        \toprule
+        Layer             & Operation                                                              & Output                    \\
+        \midrule
+        Channel encoder   & conv. with 16 filters of length 25, stride 5, ELU                      & $18 \times 16 \times 205$ \\
+        Pooling           & global average over time                                               & $18 \times 16$            \\
+        Projection        & linear map $\mathbb{R}^{16} \to \mathbb{R}^{60}$, positional embedding & $18 \times 60$            \\
+        Transformer       & 2 blocks                                                               & $18 \times 60$            \\
+        Channel attention & weighted mean of the 18 tokens                                         & $s \in \mathbb{R}^{60}$   \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The channel attention gives each channel token $s_c$ a score $a_c = w_2^\top \tanh(W_1 s_c + b_1) + b_2$. The weights $\alpha = \mathrm{softmax}(a)$ are then used to compute $s = \sum_{c} \alpha_c s_c$, so the most relevant channels dominate the spatial summary. The two summaries are concatenated into $v = [t\,;\,s] \in \mathbb{R}^{120}$, and a classifier $120 \to 64 \to 32 \to 2$ (ELU activations, dropout 0.5 and 0.3) returns two logits $z = (z_0, z_1)$. The seizure probability is $\mathbb{P}(\text{seizure} \mid X) = e^{z_1} / (e^{z_0} + e^{z_1})$. With this configuration, the model has 197\,627 parameters.
+
+The official code removes the last time sample of the input, which gives 7 temporal tokens instead of 8 for windows of 1024 samples and makes the model crash. We instead crop the signal to $8 \times 128$ samples before pooling. With identical weights, our implementation and the official code give the same outputs.
+
+\subsection{Data Preparation and Training}
+\label{app:dbc_training}
+The NICU recordings are converted to the 18 pairs of the standard longitudinal bipolar montage, since the paper does not list its pairs. Each 4\,s window is filtered with a 50\,Hz notch filter ($Q = 30$) and a fourth-order Butterworth band-pass filter between 0.5 and 50\,Hz, both applied forward and backward to avoid phase shifts. The windows are not normalised, and flat windows are kept, as the paper does not mention these steps. For each second, the label is the majority vote of the three experts, and a window is labelled as seizure if at least 2 of its 4 seconds are labelled as seizure activity.
+
+Following the paper, the model is trained with the cross-entropy loss and the Adam optimiser, with a learning rate of $10^{-3}$, mini-batches of 512 windows, reshuffled at each epoch, and 200 epochs. No class weights are used. As in the official code, there is no validation set and the model of the last epoch is kept. The final model used on SzCORE is trained on the 40 neonates with seed 1.
+
+\subsection{Adaptation to SzCORE}
+\label{app:dbc_inference}
+Each recording is converted to the same 18 bipolar channels. When a dataset uses the new electrode names (T7, T8, P7, P8), they are mapped to the old ones (T3, T4, T5, T6). The recording is cut into consecutive non-overlapping 4\,s windows, and the last incomplete window is dropped. After filtering, the model gives one seizure probability per window. These probabilities are smoothed by a moving average over 3 windows, thresholded at 0.5, and consecutive positive windows are merged into events. Events shorter than 10\,s are removed. Gaps between events are not filled, since the SzCORE scorer already merges events less than 90\,s apart.
+
+
+
+\section{CBraMod: Supplementary Methodology and Results}
+\label{app:cbramod}
+
+\subsection{Data Preparation and Patient Partitioning}
+\label{app:cbramod_preprocessing}
+The original CBraMod architecture and pretrained backbone were retained. Of the 18 bipolar channels available in the SzCORE version of CHB-MIT, the 16 required by CBraMod were selected, excluding Fz--Cz and Cz--Pz. Legacy temporal electrode labels were mapped to modern nomenclature. For common-average-referenced recordings, bipolar channels were reconstructed by subtracting the corresponding electrode potentials:
+\begin{equation}
+    x_{ij}(t) = (v_i(t)-\bar{v}(t))-(v_j(t)-\bar{v}(t))
+    = v_i(t)-v_j(t),
+\end{equation}
+where $v_i(t)$ and $v_j(t)$ denote the electrode potentials and $\bar{v}(t)$ the common-average reference.
+
+\subsection{Fine-tuning Strategies}
+\label{app:cbramod_training}
+
+Four fine-tuning configurations were compared using different preprocessing and sampling strategies. All runs were initialised using the original pretrained CBraMod backbone.
+
+\subsubsection{Run~01: Adapted baseline}
+
+Run~01 uses the revised preprocessing and patient partitioning described in Appendix~\ref{app:cbramod_preprocessing}. Training windows were randomly sampled without replacement, preserving the original class distribution. No additional class weighting, oversampling or temporal augmentation was applied.
+
+\subsubsection{Run~02: Weighted oversampling}
+
+Run~02 uses weighted random sampling with replacement to oversample seizure windows. Let $N_{+}$ and $N_{-}$ denote the number of positive and negative training windows, respectively, and let $y_i \in \{0,1\}$ denote the binary label of window $i$, with 1 indicating seizure activity and 0 background activity. Given a target positive sampling probability $q=0.05$, the sampling weight $w_i$ associated with window $i$ is defined as
+\begin{equation}
+    w_i =
+    \begin{cases}
+        \dfrac{q}{N_{+}},   & y_i=1, \\[6pt]
+        \dfrac{1-q}{N_{-}}, & y_i=0.
+    \end{cases}
+\end{equation}
+This increases the expected proportion of positive samples per epoch from \qty{0.37}{\percent} to \qty{5}{\percent}, but keeps the number of sampled windows unchanged.
+
+\subsubsection{Run~03: Temporal augmentation}
+
+Run~03 adds overlapping seizure windows to the original non-overlapping training windows. For each seizure, the first augmented \qty{10}{\second} window starts one second before seizure onset, with subsequent windows extracted at \qty{5}{\second} intervals. Windows extending beyond the recording boundaries, containing no seizure activity or duplicating existing windows were discarded.
+
+This procedure added 1,895 positive windows to the training set and increased the seizure window prevalence from \qty{0.37}{\percent} to \qty{0.96}{\percent}. Unlike Run~02, Run~03 adds different windows of the same seizures instead of resampling existing windows.
+
+\subsubsection{Run~04: Original reproduction}
+
+Run~04 retains the original CBraMod preprocessing, patient partitioning, labelling and temporal augmentation procedures, yielding \num{286964} training, \num{23065} validation and \num{16964} test windows.
+
+\subsection{Fine-tuning Performance}
+\label{app:cbramod_training_results}
+Model checkpoints were selected according to the highest validation ROC-AUC. All four runs reached their highest validation ROC-AUC within the first 19 out of 50 epochs. Table~\ref{tab:cbramod_checkpoint_selection} presents the selected epochs and corresponding validation ROC-AUC values.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Selected checkpoints and corresponding validation ROC-AUC for each fine-tuning configuration.}
+    \label{tab:cbramod_checkpoint_selection}
+    \begin{tabular}{lcc}
+        \toprule
+        Configuration          & Epoch & ROC-AUC (\unit{\percent}) \\
+        \midrule
+        Run~01 -- Baseline     & 19    & 94.93                     \\
+        Run~02 -- Oversampling & 4     & 93.77                     \\
+        Run~03 -- Augmentation & 6     & 95.30                     \\
+        Run~04 -- Reproduction & 2     & 95.96                     \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Run~03 achieved the highest validation ROC-AUC among Runs 01–03, although the differences were small. Run~04 is not directly comparable because its preprocessing and validation population differ. The selected checkpoints were retained for all subsequent inference and evaluation experiments without further fine-tuning.
+
+\subsection{Window-level Classification Performance}
+\label{app:cbramod_window_results}
+
+Before temporal aggregation and threshold optimisation, ROC-AUC and PR-AUC were computed using non-overlapping \qty{10}{\second} windows. All four models were evaluated using identical window extraction and labelling procedures, including Run~04. Table~\ref{tab:cbramod_window_comparison} reports scores calculated by pooling all windows within each dataset.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Pooled window-level ROC-AUC and PR-AUC (\unit{\percent}) across the four fine-tuning configurations.}
+    \label{tab:cbramod_window_comparison}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{llrrrr}
+        \toprule
+        Dataset & Metric  & Run~01 & Run~02        & Run~03         & Run~04         \\
+        \midrule
+        \multirow{2}{*}{CHB-MIT}
+                & ROC-AUC & 84.13  & 82.70         & \textbf{87.34} & 84.75          \\
+                & PR-AUC  & 33.55  & 25.15         & \textbf{37.54} & 25.85          \\
+        \midrule
+        \multirow{2}{*}{Siena}
+                & ROC-AUC & 69.83  & 64.99         & 65.20          & \textbf{74.08} \\
+                & PR-AUC  & 1.99   & \textbf{3.15} & 2.89           & 1.75           \\
+        \midrule
+        \multirow{2}{*}{SeizeIT1}
+                & ROC-AUC & 62.32  & 62.06         & 62.65          & \textbf{75.68} \\
+                & PR-AUC  & 0.85   & \textbf{2.08} & 0.74           & 0.73           \\
+        \midrule
+        \multirow{2}{*}{TUH}
+                & ROC-AUC & 58.48  & 55.88         & 60.88          & \textbf{64.04} \\
+                & PR-AUC  & 9.52   & 9.07          & 11.56          & \textbf{14.00} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Temporal augmentation (Run~03) achieved the highest ROC-AUC and PR-AUC on the held-out CHB-MIT patients, improving upon Run~01 by 3.21 and 3.99 percentage points, respectively. Weighted oversampling (Run~02) reduced both metrics on CHB-MIT but achieved the highest PR-AUC on Siena and SeizeIT1.
+
+Run~04 achieved the highest ROC-AUC across all three external datasets, with the largest improvement observed on SeizeIT1. However, among the external datasets, its PR-AUC was highest only on TUH.
+
+Lower ROC-AUC on external datasets shows that poor generalisation is already present before temporal aggregation and thresholding.
+
+\subsection{Sliding-window Inference}
+\label{app:cbramod_inference}
+
+CBraMod produces a single seizure probability for each \qty{10}{\second} input window, without identifying when the seizure occurs within the window. Overlapping sliding-window inference was implemented to improve localisation without modifying the model.
+
+For an EEG recording of duration $T$, a fixed window length $L=\qty{10}{\second}$ and a temporal stride $s$, the window onset times are defined as $t_k=ks$, with $k \in \{0,\ldots,N_s-1\}$. The number of complete windows is given by
+\begin{equation}
+    N_s = \left\lfloor\frac{T-L}{s}\right\rfloor+1,
+    \qquad T \geq L.
+\end{equation}
+
+Each window $X_k$ is independently processed by CBraMod, producing a seizure probability $p_k=\sigma(f_{\theta}(X_k))$, where $f_{\theta}$ denotes the fine-tuned model and $\sigma$ the sigmoid function. Six temporal strides were investigated, \(s \in \{1,2,3,4,5,10\}\,\unit{\second}\), corresponding to window overlaps ranging from \qty{90}{\percent} to \qty{0}{\percent}.
+
+Smaller strides increase the frequency of predictions but add extra computational cost. Predictions were generated with a one-second stride and subsampled for larger strides to avoid repeated model evaluations. The resulting window-level probabilities were converted into second-level probabilities using the temporal aggregation methods.
+
+\subsection{Temporal Aggregation}
+\label{app:cbramod_aggregation}
+
+Five methods were tested to obtain one seizure probability per second. Let $p_k$ denote the predicted probability of window $k$, beginning at time $t_k=ks$, with $k\in\{0,\ldots,N_s-1\}$. The set of window indices containing second $t$ is defined as $\mathcal{W}(t)=\{k:t_k\leq t<t_k+L\}$. Seconds without an assigned probability, including uncovered recording boundaries, were classified as background.
+
+\paragraph{Baseline:} Each probability is assigned uniformly to its corresponding non-overlapping window, such that $p_{\mathrm{base}}(t)=p_k$ for $t_k\leq t<t_k+L$, with $s=L=\qty{10}{\second}$.
+
+\paragraph{Last:} Each probability is assigned to the final second of its window and the following $s-1$ seconds, such that $p_{\mathrm{last}}(t)=p_k$ for $t_k+L-1\leq t<t_k+L-1+s$. The prediction becomes available upon completion of the window.
+
+\paragraph{Centre:} Each probability is assigned to a block of $s$ consecutive seconds surrounding the central second $c_k=t_k+\lfloor L/2\rfloor$, such that $p_{\mathrm{centre}}(t)=p_k$ for $c_k-\lfloor s/2\rfloor\leq t<c_k+\lceil s/2\rceil$.
+
+\paragraph{Mean:} The probabilities of all windows containing second $t$ are averaged:
+\begin{equation}
+    p_{\mathrm{mean}}(t)
+    = \frac{1}{|\mathcal{W}(t)|}
+    \sum_{k\in\mathcal{W}(t)}p_k.
+\end{equation}
+
+\paragraph{Maximum:} The highest probability among all windows containing second $t$ is retained, such that $p_{\mathrm{max}}(t)=\max_{k\in\mathcal{W}(t)}p_k$. A single high-scoring window can produce false detections over several seconds.
+
+\subsection{Inference Configuration Optimisation}
+\label{app:cbramod_optimisation}
+
+The temporal stride, aggregation method and classification threshold $\tau$ were optimised on the CHB-MIT validation set. The threshold grid comprised 122 logarithmically spaced values between $10^{-12}$ and 1, plus the conventional threshold of 0.5. A second was classified as seizure activity if its aggregated probability satisfied $p(t)>\tau$. Configurations were ranked by validation event F1-score, with ties resolved by selecting the lowest false alarm rate. For Run~04, optimisation was restricted to case chb22 to avoid overlap with the training population.
+
+\subsection{Influence of Temporal Aggregation and Stride}
+\label{app:cbramod_aggregation_results}
+
+Table~\ref{tab:cbramod_aggregation_validation} compares validation event F1-scores for the original baseline ($s=\qty{10}{\second}$, $\tau=0.5$) and the optimised baseline, centre and mean configurations.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Validation event F1-scores before and after inference optimisation.}
+    \label{tab:cbramod_aggregation_validation}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lcccc}
+        \toprule
+            & Original & \multicolumn{3}{c}{Optimised}                                   \\
+        \cmidrule(lr){3-5}
+        Run & Baseline & Baseline                      & Centre         & Mean           \\
+        \midrule
+        01  & 0.500    & 0.633                         & \textbf{0.750} & \textbf{0.750} \\
+        02  & 0.731    & \textbf{0.750}                & \textbf{0.750} & \textbf{0.750} \\
+        03  & 0.500    & 0.500                         & 0.500          & 0.500          \\
+        04  & 0.857    & 0.857                         & 0.857          & 0.857          \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Run~01 benefited most from inference optimisation. Threshold optimisation alone increased the event F1-score from 0.500 to 0.633, while centre and mean aggregation with a stride of \qty{3}{\second} further increased it to 0.750. Mean aggregation achieved a higher sample F1-score than centre aggregation (0.517 compared with 0.407), with identical event sensitivity and false alarm rates.
+
+For Run~02, threshold optimisation without overlapping windows increased the event F1-score from 0.731 to 0.750. Neither overlapping inference nor threshold optimisation improved the validation event F1-scores of Runs~03 and~04.
+
+Reducing the temporal stride did not consistently improve seizure detection performance. The benefits of overlapping inference depended on the fine-tuned model, with substantial improvements observed only for Run~01.
+
+\subsection{SzCORE Benchmarking Results}
+\label{app:cbramod_szcore_results}
+
+The inference configurations selected on the validation set were evaluated on the held-out CHB-MIT patients and three external datasets without further optimisation. Table~\ref{tab:cbramod_szcore_comparison} reports event F1-scores averaged over patients.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Event F1-scores across datasets and inference configurations.}
+    \label{tab:cbramod_szcore_comparison}
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{llcccc}
+        \toprule
+                &     & Original & \multicolumn{3}{c}{Optimised}                  \\
+        \cmidrule(lr){4-6}
+        Dataset & Run & Baseline & Baseline                      & Centre & Mean  \\
+        \midrule
+        \multirow{4}{*}{CHB-MIT}
+                & 01  & 0.664    & 0.509                         & 0.587  & 0.619 \\
+                & 02  & 0.469    & 0.480                         & 0.480  & 0.480 \\
+                & 03  & 0.731    & 0.702                         & 0.702  & 0.560 \\
+                & 04  & 0.405    & 0.405                         & 0.405  & 0.375 \\
+        \midrule
+        \multirow{4}{*}{Siena}
+                & 01  & 0.000    & 0.186                         & 0.237  & 0.202 \\
+                & 02  & 0.013    & 0.013                         & 0.013  & 0.013 \\
+                & 03  & 0.102    & 0.102                         & 0.102  & 0.093 \\
+                & 04  & 0.217    & 0.217                         & 0.217  & 0.184 \\
+        \midrule
+        \multirow{4}{*}{SeizeIT1}
+                & 01  & 0.076    & 0.066                         & 0.070  & 0.073 \\
+                & 02  & 0.042    & 0.044                         & 0.044  & 0.044 \\
+                & 03  & 0.103    & 0.104                         & 0.104  & 0.090 \\
+                & 04  & 0.076    & 0.076                         & 0.076  & 0.094 \\
+        \midrule
+        \multirow{4}{*}{TUH}
+                & 01  & 0.051    & 0.122                         & 0.123  & 0.124 \\
+                & 02  & 0.043    & 0.040                         & 0.040  & 0.040 \\
+                & 03  & 0.056    & 0.060                         & 0.060  & 0.046 \\
+                & 04  & 0.120    & 0.120                         & 0.120  & 0.112 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The improvements observed during validation do not generalise to the test datasets. For Run~01, the optimised mean configuration increased event sensitivity on CHB-MIT from 0.589 to 0.938, but also increased the false alarm rate from 2.82 to 13.87 per day, thus reducing the event F1-score. For Run~01, the optimised mean configuration increased event F1-scores on Siena and TUH.
+
+Run~02 produced few false alarms but missed most seizures on the external datasets. For Runs~03 and~04, optimised mean aggregation reduced false alarm rates at the expense of event F1-score.
+
+The results indicate that inference optimisation controls the trade-off between seizure detection sensitivity and false alarms, but does not always lead to better cross-dataset performance. No fine-tuning or inference configuration achieved the highest event F1-score across all datasets.
+
+\subsection{Discussion and Limitations}
+\label{app:cbramod_limitations}
+
+Higher window-level classification scores did not consistently lead to higher event F1-scores. Overlapping inference requires more model evaluations without consistently improving detection performance. Inference optimisation used only two validation patients for Runs~01--03 and one for Run~04. Testing \num{3050} configurations on so few patients risks overfitting the inference parameters.
+
+Differences in patient populations, seizure characteristics and recording conditions may explain part of the decrease in performance across datasets. Larger and more diverse training populations should be investigated, and larger patient-independent validation sets are needed to assess whether the selected inference configurations generalise.
+
+% NICU
+\section{Adapting NICU to BIDS}
+\label{app:nicu}
+
+The neonatal EEG seizure dataset (NICU), collected at Helsinki University Hospital~\cite{stevenson2019,nicu_zenodo}, was converted to the Brain Imaging Data Structure (BIDS) for use with SzCORE. The existing \texttt{epilepsy2bids} package was extended to convert all 79 recordings.
+
+The conversion retains the 19 EEG channels of the international 10--20 electrode system, excludes non-EEG channels and applies a common-average reference at a sampling frequency of \qty{256}{\hertz}. Participant and clinical metadata were formatted according to BIDS. The original binary seizure annotations, provided at one-second resolution by three independent experts (A, B and C), were converted into seizure onset and duration annotations. Separate dataset versions were generated for each expert to preserve their individual assessments.
+
+The conversion was validated by comparing EEG samples, channel properties, recording durations and participant metadata across expert-specific exports. For experts B and C, the exported seizure annotations were verified against the original binary labels for all 79 recordings.
+
+Although the converted dataset was not used for the cross-dataset experiments presented in this report, its integration enables future investigations into seizure detection models and their performance on neonatal populations.
+
+
 \end{document}
