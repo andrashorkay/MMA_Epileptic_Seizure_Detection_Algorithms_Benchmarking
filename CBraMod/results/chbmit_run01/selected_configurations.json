@@ -1,0 +1,22 @@
+{
+    "original_baseline": {
+        "method": "baseline",
+        "stride": 10,
+        "threshold": 0.5
+    },
+    "optimised_baseline": {
+        "method": "baseline",
+        "stride": 10,
+        "threshold": 2.5118864315095825e-05
+    },
+    "optimised_centre": {
+        "method": "centre",
+        "stride": 3,
+        "threshold": 0.0002511886431509
+    },
+    "optimised_mean": {
+        "method": "mean",
+        "stride": 3,
+        "threshold": 0.0001258925411794
+    }
+}
